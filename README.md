@@ -34,6 +34,8 @@ contexts. Direct Sockets' behaviour in Isolated Web Apps is unchanged.
 
 As the explainer's References name them:
 
+- draft-ramadan-mboned-mcast-manifest-01 (normative home: wire formats, consent document, well-known URI)
+- draft-ramadan-moq-multicast-02 (section 7.2, the MoQ profile)
 - draft-ietf-mboned-multicast-security-02 (2026-10-26)
 - draft-ietf-mboned-dorms-08
 - draft-ietf-mboned-ambi-05

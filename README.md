@@ -1,4 +1,4 @@
-# Multicast Receive for Secure Contexts
+# Multicast Receive for the Open Web
 
 Status: private editor's draft; not yet proposed to the WICG or posted anywhere.
 

@@ -1,4 +1,4 @@
-# Security and Privacy Self-Review: Multicast Receive for Secure Contexts
+# Security and Privacy Self-Review: Multicast Receive for the Open Web
 
 Draft derived from explainer.md; not yet reviewed by the editor.
 

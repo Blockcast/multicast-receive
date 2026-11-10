@@ -1,5 +1,5 @@
 <pre class='metadata'>
-Title: Multicast Receive for Secure Contexts
+Title: Multicast Receive for the Open Web
 Shortname: multicast-receive
 Level: none
 Status: UD
@@ -30,7 +30,8 @@ proposed API, the sender consent document, datagram authenticity, the consent mo
 gateway, and the security and privacy considerations.
 
 The explainer proposes a new, purpose-built {{MulticastReceiver}} interface exposed to secure
-contexts. Its premise is that a page that only receives a source-specific multicast stream that the
+contexts: any page served over HTTPS, or from localhost, as [[SECURE-CONTEXTS]] defines it, and not only
+the isolated contexts of Isolated Web Apps. Its premise is that a page that only receives a source-specific multicast stream that the
 sender has explicitly published for that origin, with per-datagram authenticity enforced by the
 browser and hard resource caps, cannot address an application byte to a page-chosen host.
 

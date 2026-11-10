@@ -1,0 +1,111 @@
+<pre class='metadata'>
+Title: Multicast Receive for Secure Contexts
+Shortname: multicast-receive
+Level: none
+Status: UD
+Org: W3C
+ED: https://github.com/Blockcast/multicast-receive
+Editor: Omar Ramadan, Blockcast https://www.blockcast.net, omar@blockcast.net
+Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages, on the Direct Sockets multicast plumbing already in Chromium.
+Markup Shorthands: markdown yes
+Boilerplate: logo no
+</pre>
+
+<p boilerplate=copyright>
+Copyright © 2026 Blockcast, Inc. All rights reserved. This draft has not been contributed to the W3C
+or the WICG; contribution and license terms will be set when it is.
+</p>
+
+<div boilerplate=status>
+<p>Private editor's draft; not yet proposed to the WICG or posted anywhere.</p>
+</div>
+
+<h2 class=non-normative id=intro>Introduction</h2>
+
+<em>This section is non-normative.</em>
+
+This document is the specification draft for the proposal in <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md">explainer.md</a>.
+The explainer is the full text for now: the motivating use cases, the goals and non-goals, the
+proposed API, the sender consent document, datagram authenticity, the consent model, the AMT
+gateway, and the security and privacy considerations.
+
+The explainer proposes a new, purpose-built {{MulticastReceiver}} interface exposed to secure
+contexts. Its premise is that a page that only receives a source-specific multicast stream that the
+sender has explicitly published for that origin, with per-datagram authenticity enforced by the
+browser and hard resource caps, cannot address an application byte to a page-chosen host.
+
+<h2 id=api>API</h2>
+
+The IDL below is copied from the explainer's
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#proposed-api">Proposed API</a> section. This draft does not define the
+interface's behaviour yet; the explainer's <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#proposed-api">Proposed API</a> and
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#errors-and-timing">Errors and timing</a> sections describe it.
+
+<xmp class=idl>
+[Exposed=(Window,DedicatedWorker), SecureContext]
+interface MulticastReceiver {
+  constructor(MulticastReceiverOptions options);
+  readonly attribute Promise<MulticastReceiverOpenInfo> opened;
+  readonly attribute Promise<MulticastReceiverCloseInfo> closed;
+  Promise<undefined> close();
+};
+
+enum MulticastIntegrityScheme { "manifest-ed25519-2" };
+
+enum MulticastCloseReason { "closed", "oversubscribed", "consent-withdrawn", "network" };
+
+enum MulticastEcn { "not-ect", "ect0", "ect1", "ce" };
+
+dictionary MulticastReceiverCloseInfo {
+  required MulticastCloseReason reason;
+};
+
+dictionary MulticastReceiverOptions {
+  // 232.0.0.0/8 minus 232.0.0.0/24 and 232.128.0.0/24, or ff3e::8000:0000 to ff3e::ffff:ffff
+  required DOMString groupAddress;
+  // IP literal of S, without a zone identifier; a loopback or link-local source (0.0.0.0 and :: included),
+  // a multicast, limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped source, or one of another address family than
+  // groupAddress throws TypeError; every open needs "local-network"
+  required DOMString sourceAddress;
+  // destination port of the group traffic (the port this profile binds);
+  // named as in UDPSocket bound mode
+  required [EnforceRange] unsigned short localPort;   // 1024-65535
+};
+
+dictionary MulticastDatagram {
+  Uint8Array data;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
+  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position (first_seq + index) within `epoch`, which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  unsigned long epoch;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
+  DOMHighResTimeStamp receiveTime;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
+  MulticastEcn ecn;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value
+};
+
+dictionary MulticastReceiverOpenInfo {
+  ReadableStream readable;   // each chunk is a sequence<MulticastDatagram> of 1 to 64 authenticated datagrams
+  unsigned long long maxBitrate;   // bits/s, from the sender's consent document
+  MulticastIntegrityScheme integrityScheme;
+};
+</xmp>
+
+<h2 class=non-normative id=security-privacy>Security and Privacy considerations</h2>
+
+<em>This section is non-normative.</em>
+
+The explainer covers security and privacy in these sections:
+
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#security-considerations">Security considerations</a>, with its threat
+    table and the subsections
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#bind-semantics">Bind semantics</a>,
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#untrusted-input-and-the-rule-of-2">Untrusted input and the Rule of 2</a>
+    and
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#what-tls-provides-and-what-this-profile-provides">What TLS provides and what this profile provides</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#privacy-considerations">Privacy considerations</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#consent-model">Consent model</a>, including
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#local-network-access">Local Network Access</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#permissions-and-gating">Permissions and gating</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#datagram-authenticity">Datagram authenticity</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#amt-gateway-networks-without-native-ssm">AMT gateway: networks without native SSM</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#errors-and-timing">Errors and timing</a>.
+
+Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.

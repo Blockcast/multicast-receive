@@ -36,7 +36,7 @@ It is not a socket, and it is not an Isolated Web App feature. A page cannot sen
 
 ### Implementation status
 
-No browser implements `MulticastReceiver`. In Chromium it would reuse, behind its own browser interface, the network service's SSM support that ships for Isolated Web Apps' Direct Sockets (chromestatus 6208452397498368, M158). Pages would not use Direct Sockets.
+No browser implements `MulticastReceiver`. In Chromium it would reuse, behind its own browser interface, the network service's SSM support, which Direct Sockets in Isolated Web Apps has enabled by default from M158 (chromestatus 6208452397498368). Pages would not use Direct Sockets.
 
 ## User-Facing Problem
 
@@ -297,7 +297,7 @@ dictionary MulticastReceiverOptions {
 
 dictionary MulticastDatagram {
   Uint8Array data;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
-  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position (first_seq + index) within `epoch`, which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-01 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
   unsigned long epoch;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
   DOMHighResTimeStamp receiveTime;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
   MulticastEcn ecn;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value

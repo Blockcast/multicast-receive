@@ -6,18 +6,22 @@ Status: UD
 Org: W3C
 ED: https://github.com/Blockcast/multicast-receive
 Editor: Omar Ramadan, Blockcast https://www.blockcast.net, omar@blockcast.net
-Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages, on the Direct Sockets multicast plumbing already in Chromium.
+Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages.
 Markup Shorthands: markdown yes
-Boilerplate: logo no
+Boilerplate: logo no, conformance no
 </pre>
 
 <p boilerplate=copyright>
-Copyright © 2026 Blockcast, Inc. All rights reserved. This draft has not been contributed to the W3C
-or the WICG; contribution and license terms will be set when it is.
+Copyright © 2026 the Contributors to the Multicast Receive for the Open Web Specification. This
+document is licensed under the <a href="https://www.w3.org/Consortium/Legal/2015/copyright-software-and-document">W3C
+Software and Document License</a>. Contributions to it are made under the
+<a href="https://www.w3.org/community/about/agreements/cla/">W3C Community Contributor License
+Agreement (CLA)</a>.
 </p>
 
 <div boilerplate=status>
-<p>Private editor's draft; not yet proposed to the WICG or posted anywhere.</p>
+<p>Private editor's draft, proposed for WICG incubation; a WICG/proposals issue is not yet filed.
+It is not a WICG or W3C document.</p>
 </div>
 
 <h2 class=non-normative id=intro>Introduction</h2>
@@ -35,7 +39,16 @@ are also secure, as [[SECURE-CONTEXTS]] defines it, and not only the isolated co
 sender has explicitly published for that origin, with per-datagram authenticity enforced by the
 browser and hard resource caps, cannot address an application byte to a page-chosen host.
 
-<h2 id=api>API</h2>
+This draft cites the mechanisms the interface relies on and does not restate them. The sender consent
+document and its well-known URI, the manifest record, its verification, the integrity scheme names
+such as <code>manifest-ed25519-2</code>, and the browser profile's limits are defined in [[MCAST-MANIFEST]]
+(sections 5, 7, 8 and 11.2); the same records for Media over QUIC and the receiver's ECN handling, in
+[[MOQ-MULTICAST]] (sections 5.1 and 7.2); forward error correction, in [[MOQ-FEC-CORE]].
+
+<h2 class=non-normative id=api>API</h2>
+
+<em>This section is non-normative.</em> It stays non-normative until this draft defines the
+interface's algorithms; nothing in this document is normative yet.
 
 The IDL below is copied from the explainer's
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#proposed-api">Proposed API</a> section. This draft does not define the
@@ -75,7 +88,7 @@ dictionary MulticastReceiverOptions {
 
 dictionary MulticastDatagram {
   Uint8Array data;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
-  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position (first_seq + index) within `epoch`, which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-01 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
   unsigned long epoch;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
   DOMHighResTimeStamp receiveTime;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
   MulticastEcn ecn;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value
@@ -110,3 +123,32 @@ The explainer covers security and privacy in these sections:
 
 Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.
+
+<pre class=biblio>
+{
+  "MCAST-MANIFEST": {
+    "authors": ["O. Ramadan"],
+    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-01",
+    "title": "Signed Digest Manifests for Multicast Datagram Authentication",
+    "status": "Internet-Draft draft-ramadan-mboned-mcast-manifest-01",
+    "publisher": "IETF",
+    "date": "2 November 2026"
+  },
+  "MOQ-MULTICAST": {
+    "authors": ["O. Ramadan"],
+    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-02",
+    "title": "Multicast Delivery and Endpoint Discovery for Media over QUIC",
+    "status": "Internet-Draft draft-ramadan-moq-multicast-02",
+    "publisher": "IETF",
+    "date": "2 November 2026"
+  },
+  "MOQ-FEC-CORE": {
+    "authors": ["O. Ramadan", "M. E. Fiuczynski"],
+    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-00",
+    "title": "Forward Error Correction for Media over QUIC: Core Mechanism",
+    "status": "Internet-Draft draft-ramadan-moq-fec-core-00",
+    "publisher": "IETF",
+    "date": "2 November 2026"
+  }
+}
+</pre>

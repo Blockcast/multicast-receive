@@ -1,0 +1,311 @@
+# Multicast Receive for the Open Web
+
+A native, receive-only, source-specific multicast API for ordinary HTTPS pages.
+
+## Authors:
+
+- Omar Ramadan (Blockcast)
+
+## Participate
+
+- Issue tracker: https://github.com/Blockcast/multicast-receive/issues
+- Discussion forum: none yet. The proposal is for WICG incubation, and a WICG/proposals issue is not yet filed.
+
+The specification draft is [index.bs](index.bs). [design-notes.md](design-notes.md) is the longer design record this explainer was cut from.
+
+> **About this document.** This explainer is informative. The wire formats, the sender consent document and its well-known URI, manifest verification, AMT, ECN handling, forward error correction and QUIC multicast are defined in the IETF documents it cites, and those documents govern. This explainer names them and does not restate them. design-notes.md is informative too, and where it restates an IETF mechanism, the cited document governs.
+
+## Table of Contents
+
+- [Introduction](#introduction)
+- [User-Facing Problem](#user-facing-problem)
+- [Proposed Approach](#proposed-approach)
+- [Key scenarios](#key-scenarios)
+- [Alternatives considered](#alternatives-considered)
+- [Accessibility, Internationalization, Privacy, and Security Considerations](#accessibility-internationalization-privacy-and-security-considerations)
+- [Hard open problems](#hard-open-problems)
+- [Stakeholder Feedback / Opposition](#stakeholder-feedback--opposition)
+- [References & acknowledgements](#references--acknowledgements)
+- [Appendix: WebIDL](#appendix-webidl)
+
+## Introduction
+
+`MulticastReceiver` lets an ordinary HTTPS page receive a source-specific multicast (SSM) stream: the datagrams that one source address S sends to one group address G (RFC 4607). The browser does the work: it asks the user, checks that the sender published the channel for this origin, joins the group (through its own AMT tunnel where the network has no multicast), authenticates every datagram against the sender's key, and hands the page a `ReadableStream` of authenticated payloads.
+
+It is not a socket, and it is not an Isolated Web App feature. A page cannot send a byte through it, cannot choose a destination, port or relay, and never sees a datagram the named sender did not sign. The only unicast request it causes to an address the page names is the consent fetch to S, which is bounded exactly as `fetch()` of the same URL is. It needs no install, no Direct Sockets and no isolated context: it is exposed to secure contexts as W3C Secure Contexts defines them, which means any page served over HTTPS.
+
+### Implementation status
+
+No browser implements `MulticastReceiver`. In Chromium it would reuse, behind its own browser interface, the network service's SSM support that ships for Isolated Web Apps' Direct Sockets (chromestatus 6208452397498368, M158). Pages would not use Direct Sockets.
+
+## User-Facing Problem
+
+Live sport, news and software updates reach many people at once, but on today's web every viewer gets a unicast copy. Where a network delivers multicast, a broadcaster sends one stream and the network copies it. A web page has no way to receive it.
+
+The workarounds show the gap. Blockcast runs a multicast CDN and reaches browsers today through an extension, an Isolated Web App and a local WebTransport server that hands multicast bytes to the page. That needs a developer-mode flag and a broker window and has no mobile version, so most visitors fall back to unicast. Akamai's Multicast Receive API (2019 to 2021) proposed an API of the same shape, and Chromium declined it; [Relationship to earlier work](#relationship-to-earlier-work) says what this proposal changes.
+
+The end-user need: receive a live one-to-many stream in a page the user simply navigates to, with the efficiency of multicast where the network offers it, and without installing anything.
+
+### Goals
+
+- Let an HTTPS page receive an SSM stream that the sender has published for that page's origin.
+- Reach networks without native SSM through an AMT gateway in the user agent (RFC 7450), without letting the page choose a relay or a path.
+- Authenticate every datagram in the user agent, so a page only ever sees bytes the named sender signed.
+- Bound what a page can cost the user and the network: memberships, join rate, bitrate, packet rate and sources.
+- Add no way to send application bytes to any host.
+
+### Non-goals
+
+- Sending to a group, any-source multicast, TCP and unicast UDP. This proposal neither changes nor extends Direct Sockets.
+- Payload confidentiality. A stream delivered identically to every receiver has no per-receiver secret; an application that needs confidentiality encrypts at the application layer with keys fetched over HTTPS.
+- Loopback and link-local groups and sources.
+- Shared and service workers.
+- A general "sockets for the web" argument.
+
+## User research
+
+None formal. The evidence is operational: Blockcast's extension and Isolated Web App path asks too much of visitors, and most end up on unicast.
+
+## Proposed Approach
+
+A page constructs a `MulticastReceiver` with three values: the group G, the source S and the destination port. The WebIDL is in the [appendix](#appendix-webidl); [index.bs](index.bs) carries the same text.
+
+An open runs in this order:
+
+1. **Arguments.** The constructor throws `TypeError` for a group outside the global SSM ranges (RFC 4607), a loopback or link-local source, a source and group of different address families, or a port below 1024. This happens before any permission or network step.
+2. **Policy and permission.** The Permissions Policy features `multicast-receive` (default allowlist `self`) and `local-network` must allow the frame. The user grants `multicast-receive` and the Local Network Access permission `local-network` in one prompt, which needs a user gesture. A dedicated worker can use an existing grant but never prompts.
+3. **Sender consent.** The user agent fetches `https://<S>/.well-known/multicast-receive` as a CORS fetch with the page as client, so CSP, mixed-content rules and Local Network Access apply as they do to `fetch()`. The response must name the page's origin, and a wildcard is not consent. The certificate must be issued for S's IP address, so consent involves no DNS. The document lists S's channels, their declared bitrates and signing keys; draft-ramadan-mboned-mcast-manifest-01 defines its format (§8.2), fetching and caching (§8.3) and the well-known URI (§11.1).
+4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, its own AMT gateway joins through a relay that the AMTRELAY record (RFC 8777) in S's reverse DNS zone names, under the conditions of draft-ramadan-mboned-mcast-manifest-01 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
+5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-01 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-02 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
+6. **Delivery.** `opened` resolves with the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
+7. **Limits.** Caps on memberships per document and per site, a join budget, bitrate ceilings and two circuit breakers bound what a grant can cost. The ceilings and breakers are the browser profile in draft-ramadan-mboned-mcast-manifest-01 §8.4. A tripped breaker closes the membership with `"oversubscribed"`.
+
+The payload is the sender's UDP payload, unchanged, and the page brings its own decoder: RTP, ROUTE, NORM, MMT, or Media over QUIC objects protected by forward error correction (draft-ramadan-moq-fec-core-00 and draft-ramadan-moq-fec-multicast-00). `ecn` gives such a page a congestion signal without a return channel: draft-ramadan-moq-multicast-02 §5.1 says how a receiver treats a CE mark, and draft-jholland-quic-multicast-09 §10.6 defines ECN counts in its MC_ACK frame.
+
+### Example
+
+```js
+async function startLive() {
+  if (!('MulticastReceiver' in self)) {
+    return startUnicastFallback();
+  }
+
+  const rx = new MulticastReceiver({
+    groupAddress: '232.10.20.30',
+    sourceAddress: '198.51.100.7',
+    localPort: 5004,
+  });
+
+  try {
+    const { readable, maxBitrate, integrityScheme } = await rx.opened;
+    console.log(`joined; sender declares ${maxBitrate} bit/s, scheme ${integrityScheme}`);
+    for await (const chunk of readable) {   // 1 to 64 datagrams per chunk
+      for (const { data, ecn } of chunk) {
+        if (ecn === 'ce') abr.congestionMark();   // counted as a loss: a router marked where it would have dropped
+        // Only datagrams that verified under the sender's key. A chunk's datagrams share one
+        // buffer, so decoder.push copies data (data.slice()) before keeping or transferring it.
+        decoder.push(data);
+      }
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') return;   // the page called close() before the open settled
+    // NotAllowedError: permission, policy, no matching channel or limits.
+    // NetworkError: consent fetch (including a CORS refusal or CSP block), bind or OS failure,
+    // or, while reading, any close other than close(); rx.closed names the reason.
+    startUnicastFallback();
+  }
+}
+
+// The first open prompts, and a prompt needs a user gesture.
+liveButton.addEventListener('click', startLive);
+```
+
+### Errors and lifecycle
+
+- `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
+- After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats any of these, and sustained silence, as its cue to fall back to unicast.
+- Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document or worker leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
+
+### Dependencies on non-stable features
+
+- **Local Network Access** (WICG). Every open requires `local-network`. It shipped in Chrome 142, Firefox has implemented most of it (mozilla/standards-positions#1260), and WebKit's position request for the permission design is open (WebKit/standards-positions#520). Whether global SSM groups count as local is WICG/local-network-access#6.
+- **draft-ramadan-mboned-mcast-manifest-01**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -01, so a WICG specification cannot yet cite that section normatively.
+
+RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.
+
+## Key scenarios
+
+### Live delivery from a CDN or broadcaster
+
+A sports site serves its player over HTTPS. When the viewer presses play, the page opens a `MulticastReceiver` for the broadcaster's channel and keeps its unicast stream ready. If the network delivers SSM, or the sender publishes AMT relays, the stream arrives by multicast; otherwise the page stays on unicast. The broadcaster serves the consent document from its source address and signs its flow (draft-ramadan-mboned-mcast-manifest-01 §6).
+
+### Devices on the local network
+
+On a managed device whose trust store holds an enterprise root, an HTTPS control page for a camera, media server or set-top box receives the device's SSM event or media stream directly, instead of polling or relaying through a cloud. Publicly trusted CAs do not issue certificates for private addresses, so this scenario needs such a root.
+
+### Fan-out for games and conferencing
+
+Games and conferencing services that already distribute state or media over multicast inside an ISP or enterprise network deliver the downstream fan-out to browsers without a unicast copy per client. The page keeps WebRTC or WebTransport for its upstream and control traffic.
+
+## Alternatives considered
+
+### Stay IWA-only
+
+Direct Sockets already gives Isolated Web Apps SSM receive in Chrome.
+
+- Pros: no new API; the install step is the mitigation Chrome relies on.
+- Cons: it reaches only installed, allowlisted apps, never a page the user navigates to, and has no Android path. Mozilla's position on Isolated Web Apps is negative (mozilla/standards-positions#799) and WebKit's request is labelled blocked (WebKit/standards-positions#184), so it has no path to interoperability today.
+- Reason for rejection: Chrome's Isolated Contexts specification asks of every IWA-only API whether its scope can be reduced until it is safe for an average page, and the TAG asked the IWA effort to document that mismatch for each API (w3ctag/design-reviews#842). This proposal is that reduced scope for one capability.
+
+### Expose `UDPSocket` from Direct Sockets to ordinary pages
+
+- Pros: a small IDL change.
+- Cons: a raw socket in every secure context. The page would choose destinations and payloads, which is where SSRF, port scanning and DNS rebinding come from, and what Mozilla's negative position on raw sockets (mozilla/standards-positions#431) and the TAG's Direct Sockets review (w3ctag/design-reviews#548) object to.
+- Reason for rejection: `MulticastReceiver` is the purpose-built, higher-level API that review asked for, and it cannot send.
+
+### QUIC multicast (complementary)
+
+draft-jholland-quic-multicast-09 (Holland, Pardue, Franke and Rose) adds multicast channels to QUIC. Channel data "can only be consumed in conjunction with a unicast QUIC connection" (§1), over which the server gives authorized receivers the channel keys (§4.2).
+
+- Pros: payload confidentiality against observers who are not receivers. In a browser it would live in the browser's own QUIC stack, exposing no raw socket.
+- Cons: it needs a server connection per viewer and QUIC framing at the sender.
+- Not rejected: it is complementary. QUIC multicast serves QUIC-framed delivery where every viewer has a server connection; `MulticastReceiver` serves SSM senders of any payload format with no connection per viewer. This proposal neither defines nor depends on QUIC multicast, which its authors are specifying at the IETF, and a browser could implement both.
+
+### Unicast only: WebTransport, WebRTC or HTTP
+
+Works everywhere but sends one copy per viewer. Not rejected: it is the fallback every page using `MulticastReceiver` keeps.
+
+### Browser extension or native application
+
+- Cons: extensions have no UDP socket API. A native application is per platform, reaches only users who install it, and cannot hand datagrams to a page.
+- Reason for rejection: reach. Only a web platform API delivers a stream to a page the user navigates to.
+
+### Page-verified integrity
+
+- Cons: script would see unauthenticated network bytes, the "mixed content" objection Chromium raised against the earlier design in 2021.
+- Reason for rejection: the user agent verifies, so the page sees only signed bytes.
+
+## Accessibility, Internationalization, Privacy, and Security Considerations
+
+**Accessibility and internationalization.** The only UI is the browser's existing permission prompt, and addresses are IP literals, so there is no text to localize.
+
+**Security.**
+
+- The page cannot send. Apart from the consent fetch, bounded as `fetch()` of the same URL is, it causes no packet to a host it chose: the user agent's other traffic is IGMP or MLD reports on the local link and, on the AMT path, RFC 7450 messages to relays that S's reverse zone names. SSRF, cross-protocol attacks and DNS rebinding need a page-chosen destination, and there is none.
+- No injected byte reaches script. Every delivered datagram matches the sender's signature under a key fetched over HTTPS from a certificate for S's address.
+- The user agent authenticates before it interprets any variable-length structure in a datagram, and the page parses the payload in its own sandbox.
+- An injector who reaches the group can cause gaps but cannot add data.
+
+**Privacy.**
+
+- On the native path, a join is visible on the local link and to the ISP's access router. On the AMT path, the relay and observers of the relay leg see the receiver's IP address and (S, G) in cleartext. The sender learns IP address and origin from consent fetches, as any CORS fetch reveals them (draft-ramadan-mboned-mcast-manifest-01 §10.5).
+- Every new membership holds its first delivery for a random 1 to 3 s, which hides whether another page already receives the group. That timing attack was raised against the earlier design (GrumpyOldTroll/wicg-multicast-receiver-api#3).
+- A granted page can learn a few bits of network fingerprint: whether the network delivers native multicast, ECN marks, and arrival-time dispersion.
+- In private browsing, an open that would prompt is denied after a randomized delay, and no grant is stored. Grants are cleared with site data.
+
+**Pointers.** In design-notes.md: [Security considerations](design-notes.md#security-considerations) (the threat table), [Privacy considerations](design-notes.md#privacy-considerations), [Consent model](design-notes.md#consent-model), [Untrusted input and the Rule of 2](design-notes.md#untrusted-input-and-the-rule-of-2) and [What TLS provides and what this profile provides](design-notes.md#what-tls-provides-and-what-this-profile-provides). Also [security-privacy-questionnaire.md](security-privacy-questionnaire.md) and draft-ramadan-mboned-mcast-manifest-01 §10.
+
+## Hard open problems
+
+1. **Who receives a channel is visible.** Joins name a channel, which is finer than DNS or SNI exposure, and v1 has no encrypted form of them. AMT over QUIC, presented in MBONED at IETF 126, would encrypt the AMT leg but is not yet an Internet-Draft.
+2. **The prompt.** Martin Thomson called the Local Network Access prompt "almost exactly the wrong thing to be asking people to decide" (w3ctag/design-reviews#1116). This prompt carries that grant, so the critique applies. Its multicast half asks only about the user's own bandwidth and CPU. Whether a better consent model exists is open.
+3. **Is global SSM "local"?** Every open requires `local-network`, which over-asks for public sources and also gives the origin Local Network Access for fetches. The LNA owners decide this in WICG/local-network-access#6.
+4. **Other applications on the same host.** A native join makes the operating system accept everything S sends to G, on every port, and on Linux, ChromeOS and Android another local socket bound to that port receives it too. The browser cannot filter for other applications.
+5. **Sender deployability.** S needs a certificate for its IP address (Let's Encrypt issues them) and must sign every flow. Anycast, CDN and cloud source addresses, which often cannot publish AMTRELAY records in their reverse zone, are harder to serve.
+6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. A forged AMTRELAY answer can reroute a stream, which drops it but cannot inject into it.
+7. **Shared airtime.** On Wi-Fi a membership uses airtime that other devices share. The ceilings and the loss breaker bound this but do not remove it.
+8. **Implementer interest.** No engine has signalled support, and Chromium declined the earlier design in 2021.
+
+## Stakeholder Feedback / Opposition
+
+- **Chromium:** no signal on this proposal. On the Intent to Ship of SSM for Isolated Web Apps, Reilly Grant wrote: "The previous justification for why multicast would create a privacy issues for the web platform (see also threads on net-dev@) still applies." (2026-10-19, https://www.mail-archive.com/blink-dev@chromium.org/msg17787.html). We read that as the confidentiality point of [Hard open problems](#hard-open-problems) 1. design-notes.md answers the 2021 net-dev objections to the earlier design.
+- **Gecko:** no signal on this proposal. On raw sockets Mozilla is negative: browsers must avoid "being used as a platform to attack others", and "Providing a web site with access to TCP or UDP creates the opportunity to do just that" (Martin Thomson, 2020-09-11, https://github.com/mozilla/standards-positions/issues/431#issuecomment-690860040). The same comment lets services that can be updated "provide signals that indicate a willingness to interact with web sites". That is this design: the sender publishes its consent over HTTPS, the page cannot send, and the prompt covers costs that fall on the user. On Isolated Web Apps Mozilla is negative (mozilla/standards-positions#799); this proposal neither uses nor requires them. Firefox has implemented most of Local Network Access (mozilla/standards-positions#1260).
+- **WebKit:** no signal. The Isolated Web Apps request is labelled blocked (WebKit/standards-positions#184), and the Local Network Access permission request "concerns: venue" (WebKit/standards-positions#520).
+- **TAG:** on Direct Sockets, "A better approach would be to expose higher-level APIs encompassing the real user needs" (w3ctag/design-reviews#548). `MulticastReceiver` is such an API. On Isolated Web Apps, the TAG asked the effort to "document the mismatch for each IWA-only API" (w3ctag/design-reviews#842).
+- **WebTransport WG:** closed the multicast use case because "Chrome has stated that they have no intent to support multicast" (w3c/webtransport#371, 2022-01-05). This proposal is not a WebTransport extension.
+- **Web developers:** Blockcast, the author's employer, would use it. There are no other public signals yet.
+
+## References & acknowledgements
+
+### Relationship to earlier work
+
+This proposal descends from Akamai's Multicast Receive API (Jake Holland, 2019 to 2021). It keeps that API's interface name, SSM-only receive-only scope, stream of datagrams and per-origin CORS consent. It differs where Chromium found that design short: consent is anchored by a certificate for S's IP address, not a metadata host found through unsigned DNS; the user agent verifies in-band authenticity; there is an explicit permission; and the bounds need nothing from the network. Detail: [design-notes.md](design-notes.md#relationship-to-the-multicast-receive-api-proposal).
+
+Thanks to the proposals and projects that shaped this one: Akamai's Multicast Receive API; AMBI, DORMS and the multicast security analysis in MBONED; QUIC multicast; Direct Sockets; Local Network Access; and the W3C Multicast Community Group (2021 to 2023).
+
+### IETF documents that define the mechanisms
+
+- draft-ramadan-mboned-mcast-manifest-01, "Signed Digest Manifests for Multicast Datagram Authentication": the consent document, its well-known URI, `manifest-ed25519-2`, receiver rules and the browser profile.
+- draft-ramadan-moq-multicast-02, "Multicast Delivery and Endpoint Discovery for Media over QUIC": §5.1 (ECN) and §7.2 (the same records for Media over QUIC).
+- draft-ramadan-moq-fec-core-00, draft-ramadan-moq-fec-multicast-00, draft-ramadan-moq-fec-block-codes-00 and draft-ramadan-moq-fec-catalog-00: forward error correction for Media over QUIC.
+- draft-jholland-quic-multicast-09, "Multicast Extension for QUIC".
+- draft-ietf-mboned-ambi-05, draft-ietf-mboned-dorms-08 and draft-ietf-mboned-multicast-security-02.
+- RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD), RFC 3168 and RFC 6040 (ECN).
+
+### Web platform
+
+- W3C Secure Contexts, Permissions, Permissions Policy, Fetch and Streams.
+- Local Network Access: https://github.com/WICG/local-network-access
+- Direct Sockets: https://github.com/WICG/direct-sockets
+- Isolated Contexts: https://github.com/WICG/isolated-web-apps/blob/main/isolated-contexts.bs
+- Akamai Multicast Receive API: https://github.com/GrumpyOldTroll/wicg-multicast-receiver-api
+
+### Positions and reviews
+
+- Mozilla: https://github.com/mozilla/standards-positions/issues/431, https://github.com/mozilla/standards-positions/issues/799, https://github.com/mozilla/standards-positions/issues/1260
+- WebKit: https://github.com/WebKit/standards-positions/issues/184, https://github.com/WebKit/standards-positions/issues/520
+- TAG: https://github.com/w3ctag/design-reviews/issues/548, https://github.com/w3ctag/design-reviews/issues/842, https://github.com/w3ctag/design-reviews/issues/1116
+- Chromium net-dev review of the earlier design (2021): https://groups.google.com/a/chromium.org/g/net-dev/c/TjbMyPKuRHs
+- WebTransport: https://github.com/w3c/webtransport/issues/371
+
+design-notes.md, [References](design-notes.md#references), has the full list.
+
+## Appendix: WebIDL
+
+The same IDL is in [index.bs](index.bs). Script sees `_sequence` as `sequence`.
+
+```webidl
+[Exposed=(Window,DedicatedWorker), SecureContext]
+interface MulticastReceiver {
+  constructor(MulticastReceiverOptions options);
+  readonly attribute Promise<MulticastReceiverOpenInfo> opened;
+  readonly attribute Promise<MulticastReceiverCloseInfo> closed;
+  Promise<undefined> close();
+};
+
+enum MulticastIntegrityScheme { "manifest-ed25519-2" };
+
+enum MulticastCloseReason { "closed", "oversubscribed", "consent-withdrawn", "network" };
+
+enum MulticastEcn { "not-ect", "ect0", "ect1", "ce" };
+
+dictionary MulticastReceiverCloseInfo {
+  required MulticastCloseReason reason;
+};
+
+dictionary MulticastReceiverOptions {
+  // 232.0.0.0/8 minus 232.0.0.0/24 and 232.128.0.0/24, or ff3e::8000:0000 to ff3e::ffff:ffff
+  required DOMString groupAddress;
+  // IP literal of S, without a zone identifier; a loopback or link-local source (0.0.0.0 and :: included),
+  // a multicast, limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped source, or one of another address family than
+  // groupAddress throws TypeError; every open needs "local-network"
+  required DOMString sourceAddress;
+  // destination port of the group traffic (the port this profile binds);
+  // named as in UDPSocket bound mode
+  required [EnforceRange] unsigned short localPort;   // 1024-65535
+};
+
+dictionary MulticastDatagram {
+  Uint8Array data;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
+  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position (first_seq + index) within `epoch`, which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  unsigned long epoch;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
+  DOMHighResTimeStamp receiveTime;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
+  MulticastEcn ecn;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value
+};
+
+dictionary MulticastReceiverOpenInfo {
+  ReadableStream readable;   // each chunk is a sequence<MulticastDatagram> of 1 to 64 authenticated datagrams
+  unsigned long long maxBitrate;   // bits/s, from the sender's consent document
+  MulticastIntegrityScheme integrityScheme;
+};
+```

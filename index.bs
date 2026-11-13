@@ -29,9 +29,10 @@ It is not a WICG or W3C document.</p>
 <em>This section is non-normative.</em>
 
 This document is the specification draft for the proposal in <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md">explainer.md</a>.
-The explainer is the full text for now: the motivating use cases, the goals and non-goals, the
-proposed API, the sender consent document, datagram authenticity, the consent model, the AMT
-gateway, and the security and privacy considerations.
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md">design-notes.md</a> is the longer design record: the sender consent
+document, datagram authenticity, the consent model, the AMT gateway, and the security and privacy
+considerations. Both documents are informative. The mechanisms they describe are defined in the
+IETF drafts they cite.
 
 The explainer proposes a new, purpose-built {{MulticastReceiver}} interface exposed to secure
 contexts: a page delivered over HTTPS, or from localhost or a loopback address, whose embedding ancestors
@@ -51,9 +52,10 @@ such as <code>manifest-ed25519-2</code>, and the browser profile's limits are de
 interface's algorithms; nothing in this document is normative yet.
 
 The IDL below is copied from the explainer's
-<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#proposed-api">Proposed API</a> section. This draft does not define the
-interface's behaviour yet; the explainer's <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#proposed-api">Proposed API</a> and
-<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#errors-and-timing">Errors and timing</a> sections describe it.
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>. This draft does not define the
+interface's behaviour yet; the <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#proposed-api">Proposed API</a> and
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a> sections of design-notes.md
+describe it informatively.
 
 <xmp class=idl>
 [Exposed=(Window,DedicatedWorker), SecureContext]
@@ -105,21 +107,23 @@ dictionary MulticastReceiverOpenInfo {
 
 <em>This section is non-normative.</em>
 
-The explainer covers security and privacy in these sections:
+The explainer's
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#accessibility-internationalization-privacy-and-security-considerations">considerations</a>
+summarize security and privacy. design-notes.md covers them in these sections:
 
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#security-considerations">Security considerations</a>, with its threat
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#security-considerations">Security considerations</a>, with its threat
     table and the subsections
-    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#bind-semantics">Bind semantics</a>,
-    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#untrusted-input-and-the-rule-of-2">Untrusted input and the Rule of 2</a>
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#bind-semantics">Bind semantics</a>,
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#untrusted-input-and-the-rule-of-2">Untrusted input and the Rule of 2</a>
     and
-    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#what-tls-provides-and-what-this-profile-provides">What TLS provides and what this profile provides</a>.
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#privacy-considerations">Privacy considerations</a>.
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#consent-model">Consent model</a>, including
-    <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#local-network-access">Local Network Access</a>.
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#permissions-and-gating">Permissions and gating</a>.
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#datagram-authenticity">Datagram authenticity</a>.
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#amt-gateway-networks-without-native-ssm">AMT gateway: networks without native SSM</a>.
-* <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#errors-and-timing">Errors and timing</a>.
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#what-tls-provides-and-what-this-profile-provides">What TLS provides and what this profile provides</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#privacy-considerations">Privacy considerations</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#consent-model">Consent model</a>, including
+    <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#local-network-access">Local Network Access</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#permissions-and-gating">Permissions and gating</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#datagram-authenticity">Datagram authenticity</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#amt-gateway-networks-without-native-ssm">AMT gateway: networks without native SSM</a>.
+* <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a>.
 
 Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.

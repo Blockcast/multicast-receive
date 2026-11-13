@@ -7,38 +7,32 @@ contributions to the specification; see [LICENSE.md](LICENSE.md) and [CONTRIBUTI
 
 ## Summary
 
-Direct Sockets gives Isolated Web Apps (IWAs) TCP, UDP and source-specific multicast. The explainer
-answers the question that Chrome's Isolated Contexts specification asks of every IWA-only API:
-"Can the scope of the API be reduced such that it no longer poses an unacceptable risk if exposed
-to an average web page?" For one Direct Sockets capability the answer is yes.
-
-A page that only receives a source-specific multicast stream (S, G), the datagrams that source
-address S sends to group address G, which the sender has explicitly published for that origin,
-with per-datagram authenticity enforced by the browser and hard resource caps, cannot address an
-application byte to a page-chosen host. The one unicast request it makes to a page-chosen address,
-the consent fetch to the source IP, is an ordinary Fetch-spec fetch with the document as client.
-On networks without native multicast the user agent's AMT gateway also sends RFC 7450 control
-messages, but only to global-unicast relays on port 2268 that the AMTRELAY record (RFC 8777) in
-S's reverse DNS zone names, or that a Relay Advertisement from such a relay names, never to a
-page-chosen host.
-
-The explainer proposes a new, purpose-built `MulticastReceiver` interface exposed to secure
-contexts. Direct Sockets' behaviour in Isolated Web Apps is unchanged.
+`MulticastReceiver` is a native, receive-only, source-specific multicast API for ordinary HTTPS
+pages. The browser asks the user, checks that the sender published the channel for the page's
+origin, joins the group (through its own AMT gateway where the network has no multicast),
+authenticates every datagram against the sender's key, and hands the page a `ReadableStream` of
+authenticated payloads. A page cannot send through it or choose a destination, port or relay. It
+needs no install, no Isolated Web App and no Direct Sockets.
 
 ## Contents
 
-- [explainer.md](explainer.md): the explainer, the full text of the proposal.
+- [explainer.md](explainer.md): the explainer, a short reader-facing summary of the proposal.
+- [design-notes.md](design-notes.md): the longer design record the explainer was cut from.
 - [index.bs](index.bs): the Bikeshed source of the specification draft. It carries the
-  explainer's IDL and points to the explainer for behaviour and for security and privacy.
+  explainer's IDL and points to design-notes.md for behaviour and for security and privacy.
 - [security-privacy-questionnaire.md](security-privacy-questionnaire.md): answers to the W3C TAG
-  "Self-Review Questionnaire: Security and Privacy", drawn from the explainer.
+  "Self-Review Questionnaire: Security and Privacy", drawn from design-notes.md.
+
+The explainer, the design notes and the questionnaire are informative. The mechanisms they
+describe are defined in the IETF drafts below, and those drafts govern.
 
 ## Related IETF Internet-Drafts
 
 As the explainer's References name them:
 
 - draft-ramadan-mboned-mcast-manifest-01 (normative home: wire formats, consent document, well-known URI)
-- draft-ramadan-moq-multicast-02 (section 7.2, the MoQ profile)
+- draft-ramadan-moq-multicast-02 (section 5.1, ECN; section 7.2, the MoQ profile)
+- draft-ramadan-moq-fec-core-00, -fec-multicast-00, -fec-block-codes-00 and -fec-catalog-00
 - draft-ietf-mboned-multicast-security-02 (2026-10-26)
 - draft-ietf-mboned-dorms-08
 - draft-ietf-mboned-ambi-05

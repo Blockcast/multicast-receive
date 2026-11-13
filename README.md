@@ -1,6 +1,9 @@
 # Multicast Receive for the Open Web
 
-Status: private editor's draft; not yet proposed to the WICG or posted anywhere.
+Status: private editor's draft, proposed for WICG incubation; a WICG/proposals issue is not yet filed.
+
+Licence: the W3C Software and Document License for the documents, and the W3C CLA for
+contributions to the specification; see [LICENSE.md](LICENSE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Summary
 
@@ -52,9 +55,8 @@ This writes index.html, which git ignores.
 
 ## If the proposal moves to the WICG
 
-The explainer names its proposed home: `docs/open-web-explainer.md` in WICG/direct-sockets, or a
-sibling WICG proposal. This repository follows the layout of WICG proposal repositories such as
-WICG/local-network-access, without four of their files: w3c.json, .pr-preview.json,
-.github/workflows/auto-publish.yml and .github/dependabot.yml. A sibling WICG proposal's repository
-would have them, and its index.bs would take the WICG Status, Repository and URL metadata. License
-and contribution terms are set if the proposal moves (see LICENSE.md).
+The proposal is for WICG incubation; a WICG/proposals issue is not yet filed. This repository
+follows the layout of WICG proposal repositories such as WICG/local-network-access, without three
+of their files: .pr-preview.json, .github/workflows/auto-publish.yml and .github/dependabot.yml. A
+WICG repository would have them, and its index.bs would take the WICG Status, Repository and URL
+metadata. LICENSE.md, CONTRIBUTING.md and w3c.json already use the WICG terms.

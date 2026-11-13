@@ -6,18 +6,22 @@ Status: UD
 Org: W3C
 ED: https://github.com/Blockcast/multicast-receive
 Editor: Omar Ramadan, Blockcast https://www.blockcast.net, omar@blockcast.net
-Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages, on the Direct Sockets multicast plumbing already in Chromium.
+Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages.
 Markup Shorthands: markdown yes
 Boilerplate: logo no
 </pre>
 
 <p boilerplate=copyright>
-Copyright © 2026 Blockcast, Inc. All rights reserved. This draft has not been contributed to the W3C
-or the WICG; contribution and license terms will be set when it is.
+Copyright © 2026 the Contributors to the Multicast Receive for the Open Web Specification. This
+document is licensed under the <a href="https://www.w3.org/Consortium/Legal/2015/copyright-software-and-document">W3C
+Software and Document License</a>. Contributions to it are made under the
+<a href="https://www.w3.org/community/about/agreements/cla/">W3C Community Contributor License
+Agreement (CLA)</a>.
 </p>
 
 <div boilerplate=status>
-<p>Private editor's draft; not yet proposed to the WICG or posted anywhere.</p>
+<p>Private editor's draft, proposed for WICG incubation; a WICG/proposals issue is not yet filed.
+It is not a WICG or W3C document.</p>
 </div>
 
 <h2 class=non-normative id=intro>Introduction</h2>
@@ -35,7 +39,10 @@ are also secure, as [[SECURE-CONTEXTS]] defines it, and not only the isolated co
 sender has explicitly published for that origin, with per-datagram authenticity enforced by the
 browser and hard resource caps, cannot address an application byte to a page-chosen host.
 
-<h2 id=api>API</h2>
+<h2 class=non-normative id=api>API</h2>
+
+<em>This section is non-normative.</em> It stays non-normative until this draft defines the
+interface's algorithms; nothing in this document is normative yet.
 
 The IDL below is copied from the explainer's
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#proposed-api">Proposed API</a> section. This draft does not define the

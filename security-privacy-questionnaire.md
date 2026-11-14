@@ -1,11 +1,13 @@
 # Security and Privacy Self-Review: Multicast Receive for the Open Web
 
-Draft derived from explainer.md; not yet reviewed by the editor.
+Draft derived from the design record, design-notes.md (formerly explainer.md); not yet reviewed by
+the editor. It is informative; the mechanisms it mentions are defined in the IETF drafts that
+design-notes.md cites.
 
 The questions are those of the W3C TAG
 [Self-Review Questionnaire: Security and Privacy](https://www.w3.org/TR/security-privacy-questionnaire/)
-(W3C Group Note, 18 April 2025). Each answer comes from [explainer.md](explainer.md) and cites the
-section it comes from.
+(W3C Group Note, 18 April 2025). Each answer comes from [design-notes.md](design-notes.md) and cites
+the section it comes from. The short reader-facing summary is [explainer.md](explainer.md).
 
 ## 2.1. What information does this feature expose, and for what purposes?
 
@@ -66,14 +68,14 @@ through the home router, at the ISP's access router. On the AMT path the relay a
 relay leg see the receiver's IP address and `(S, G)`. The AMTRELAY query shows S to the user's
 resolver, and to on-path observers where DNS is not encrypted. It runs before the proxy and
 IP-handling checks and never through the proxy, so a user whose proxy or policy keeps the
-membership native still shows S to the resolver ([Privacy considerations]). The explainer gates all
+membership native still shows S to the resolver ([Privacy considerations]). The design record gates all
 of these behind the user permission ([What TLS provides and what this profile provides],
 [Consent model] step 1), and the AMT fallback, the AMTRELAY query included, also behind the AMT
 switch ([AMT gateway: networks without native SSM]).
 
 ## 2.2. Do features in your specification expose the minimum amount of information necessary to implement the intended functionality?
 
-The explainer makes these choices to limit what a page learns:
+The design record makes these choices to limit what a page learns:
 
 - A datagram carries no remote address or port: the remote address is always `sourceAddress`
   ([Proposed API]).
@@ -90,12 +92,12 @@ The explainer makes these choices to limit what a page learns:
   so neither tells a page about its device or its field-trial group ([Security considerations],
   "Amplification and resource abuse" row).
 
-Beyond the payload, `ecn` and `receiveTime` expose path signals. The explainer gives their uses
+Beyond the payload, `ecn` and `receiveTime` expose path signals. The design record gives their uses
 under [Proposed API] and their privacy cost under [Privacy considerations].
 
 ## 2.3. Do the features in your specification expose personal information, personally-identifiable information (PII), or information derived from either?
 
-The explainer names the exposure as the fact that a user receives a channel. It frames the privacy
+The design record names the exposure as the fact that a user receives a channel. It frames the privacy
 question as "can others learn that this user is receiving it"
 ([What TLS provides and what this profile provides]). The sender learns each subscriber's IP
 address and Origin from the consent fetches. On-path observers see `(S, G)` joins, and the ISP's
@@ -105,7 +107,7 @@ user permission ([What TLS provides and what this profile provides]).
 
 ## 2.4. How do the features in your specification deal with sensitive information?
 
-Not addressed in the explainer yet.
+Not addressed in the design record yet.
 
 Related: confidentiality of multicast payloads is a non-goal, and applications that need it
 encrypt at the application layer with keys fetched over HTTPS ([Non-goals],
@@ -179,7 +181,7 @@ any permission, fetch or socket step ([Errors and timing]). From these values th
   credentials omitted and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content
   rules, Local Network Access and CORS apply as they do to `fetch()` of the same URL
   ([Consent model] step 2);
-- joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the explainer
+- joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps
   ([Security considerations], "Covert channel" row);
 - on the AMT path, sends RFC 7450 messages only to global-unicast relays on port 2268 that the
@@ -232,14 +234,14 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 ## 2.12. Do features in this specification allow an origin some measure of control over a user agent’s native UI?
 
 The first open shows a permission prompt and needs transient activation, which the browser process
-checks. The explainer proposes one grouped prompt for `multicast-receive` and `local-network`; the
+checks. The design record proposes one grouped prompt for `multicast-receive` and `local-network`; the
 exact strings belong to Chrome's UX writers ([Consent model] step 1). Nothing in the browser UI
 shows that a tab is receiving; whether an in-use indicator is needed is a question for Chrome's
 permission UX reviewers ([Privacy considerations]).
 
 ## 2.13. What temporary identifiers do the features in this specification create or expose to the web?
 
-The explainer treats these identifier risks:
+The design record treats these identifier risks:
 
 - Cross-site identifier via subscription timing: for every new membership the user agent holds
   first delivery for a delay drawn from 1 to 3 s, so where cold joins complete within 1 s, two
@@ -284,13 +286,13 @@ private browsing ([Consent model] step 1, [Privacy considerations]).
 
 ## 2.16. Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
 
-Yes. The explainer has [Security considerations], with a threat table of mitigations and residual
+Yes. The design record has [Security considerations], with a threat table of mitigations and residual
 risks and the subsections [Bind semantics], [Untrusted input and the Rule of 2] and
 [What TLS provides and what this profile provides], and [Privacy considerations].
 
 ## 2.17. Do features in your specification enable origins to downgrade default security protections?
 
-The explainer does not describe a way for an origin to opt out of a security setting. With the
+The design record does not describe a way for an origin to opt out of a security setting. With the
 user's permission, a membership changes these defaults:
 
 - The `local-network` grant gives the origin Local Network Access for fetch and subresources
@@ -299,7 +301,7 @@ user's permission, a membership changes these defaults:
   reach other applications on the device ([Security considerations], "SSRF, cross-protocol, NAT
   slipstream" and "Other applications on the host" rows).
 - Delivered bytes are authenticated but not confidential, and the AMT leg is unencrypted in v1.
-  The explainer states that the profile meets two of the three properties of TLS, argues that
+  The design record states that the profile meets two of the three properties of TLS, argues that
   confidentiality is inapplicable to multicast delivery, and answers the mixed-content objection
   ([What TLS provides and what this profile provides]).
 
@@ -318,7 +320,7 @@ page does not prompt, fetch or join before activation ([Errors and timing], "Lif
 Destroying the document, or ending the dedicated worker, closes its receivers, which leave their
 groups ([Errors and timing], "Lifecycle").
 
-Not addressed in the explainer yet: a document that is disconnected but not yet destroyed.
+Not addressed in the design record yet: a document that is disconnected but not yet destroyed.
 
 ## 2.20. Does your spec define when and how new kinds of errors should be raised?
 
@@ -337,7 +339,7 @@ Yes ([Errors and timing]):
   consent.
 - `closed` resolves with `"closed"`, `"oversubscribed"`, `"consent-withdrawn"` or `"network"`. These
   arrive after a successful open, except `"closed"` when the page's `close()` stopped a pending
-  open, so the explainer counts none as a timing oracle. Silence after open has no signal.
+  open, so the design record counts none as a timing oracle. Silence after open has no signal.
 - DevTools Issues, NetLog and UMA record the causes; the page cannot read the DevTools Issues.
 
 The remaining distinguishability is in the "Port scanning" row of [Security considerations].
@@ -348,21 +350,21 @@ No. Nothing in the API's inputs or outputs depends on assistive technology ([Pro
 
 ## 2.22. What should this questionnaire have asked?
 
-Not addressed in the explainer yet.
+Not addressed in the design record yet.
 
-[AMT gateway: networks without native SSM]: explainer.md#amt-gateway-networks-without-native-ssm
-[Bind semantics]: explainer.md#bind-semantics
-[Consent model]: explainer.md#consent-model
-[Errors and timing]: explainer.md#errors-and-timing
-[Goals]: explainer.md#goals
-[Local Network Access]: explainer.md#local-network-access
-[Motivating use cases]: explainer.md#motivating-use-cases
-[Non-goals]: explainer.md#non-goals
-[Permissions and gating]: explainer.md#permissions-and-gating
-[Privacy considerations]: explainer.md#privacy-considerations
-[Proposed API]: explainer.md#proposed-api
-[Security considerations]: explainer.md#security-considerations
-[Sender consent document]: explainer.md#sender-consent-document
-[The Isolated Contexts questions]: explainer.md#the-isolated-contexts-questions
-[Untrusted input and the Rule of 2]: explainer.md#untrusted-input-and-the-rule-of-2
-[What TLS provides and what this profile provides]: explainer.md#what-tls-provides-and-what-this-profile-provides
+[AMT gateway: networks without native SSM]: design-notes.md#amt-gateway-networks-without-native-ssm
+[Bind semantics]: design-notes.md#bind-semantics
+[Consent model]: design-notes.md#consent-model
+[Errors and timing]: design-notes.md#errors-and-timing
+[Goals]: design-notes.md#goals
+[Local Network Access]: design-notes.md#local-network-access
+[Motivating use cases]: design-notes.md#motivating-use-cases
+[Non-goals]: design-notes.md#non-goals
+[Permissions and gating]: design-notes.md#permissions-and-gating
+[Privacy considerations]: design-notes.md#privacy-considerations
+[Proposed API]: design-notes.md#proposed-api
+[Security considerations]: design-notes.md#security-considerations
+[Sender consent document]: design-notes.md#sender-consent-document
+[The Isolated Contexts questions]: design-notes.md#the-isolated-contexts-questions
+[Untrusted input and the Rule of 2]: design-notes.md#untrusted-input-and-the-rule-of-2
+[What TLS provides and what this profile provides]: design-notes.md#what-tls-provides-and-what-this-profile-provides

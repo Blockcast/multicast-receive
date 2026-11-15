@@ -282,6 +282,18 @@ Three consents, each from the party that bears the cost. The user agent checks t
 
 IWAs have no new permission, prompt or content setting for Direct Sockets; this profile replaces app attestation with sender attestation plus browser-enforced authenticity.
 
+### Split trust model (2026-11-15)
+
+The sender consent document above lives at `https://<S>/.well-known/multicast-receive`, which needs a certificate issued for S's IP address. Few certificate authorities issue those, and an anycast source has no single host to hold one. Two changes keep sender consent wherever datagrams reach script, and let the party that already authenticates the bytes authorize the source everywhere else.
+
+1. **`MulticastReceiver`: sender consent, located through DNS.** The document may also live at an HTTPS URL on an ordinary DNS name, named by a consent locator record in S's reverse zone, the zone that already carries the AMTRELAY record (RFC 8777). The user agent accepts the record only when DNSSEC validates it, so the holder of S's address still decides who may receive. The fetch, the CORS rule, the naming of the page's origin and the keys are unchanged, and `https://<S>/.well-known/multicast-receive` stays valid. The next revision of draft-ramadan-mboned-mcast-manifest defines the record, as a URI record (RFC 7553) in S's reverse zone, together with how long a receiver may rely on it and how a change or a withdrawal takes effect.
+
+2. **QUIC multicast through WebTransport: the server's origin authorizes.** When a WebTransport server asks the browser to join a QUIC multicast channel (draft-jholland-quic-multicast), QUIC authenticates the channel's packets with keys from that server connection, and script never sees a raw datagram. The server's origin therefore authorizes the source: a site manifest at a well-known URI on that origin lists the sources it may name and, per source, AMT relays or DRIAD discovery. No sender consent document at S is needed. The user's permission, the Permissions Policy, Local Network Access and the limits apply as they do to `MulticastReceiver`.
+
+The draft text now in review answers two earlier questions. An encrypted transport to a resolver does not stand in for DNSSEC: the record, and each alias on the way to it, has to be validated by the user agent or by a resolver it trusts, and a resolver that the network supplied is not trusted for that reason. And the record's TTL bounds how long a located document is relied on, so a change or a withdrawal takes effect within a time the sender can reckon.
+
+Open questions: which resolvers a user agent may trust to validate for it, or whether it validates for itself (with a resolver that the network supplied it otherwise has no usable locator); whether what a user agent caches of a locator lookup is kept apart for each site; the site manifest's name and schema; and whether a site manifest may name relays for a source that DRIAD already covers.
+
 ### Local Network Access
 
 The shipping implementation and the spec require LNA for every multicast and bound socket: Chromium's `direct_sockets_service_impl.cc` says "// All multicast endpoints require PNA." (https://github.com/chromium/chromium/blob/main/content/browser/direct_sockets/direct_sockets_service_impl.cc), and the spec says "For UDPSocket in bound mode, the [[openedPromise]] will be rejected if either the "local-network" or "loopback-network" permission policy is disallowed." (https://github.com/WICG/direct-sockets/blob/main/index.html). Whether global SSM groups count as local is open at WICG/local-network-access#6 "Consider multicast and broadcast addresses as local" (https://github.com/WICG/local-network-access/issues/6, open since 2025-05-22).

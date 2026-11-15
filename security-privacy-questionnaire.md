@@ -198,7 +198,7 @@ an unparsable literal, a group outside the global SSM ranges, a loopback, link-l
 excluded source, a source and group of different address families, or a port below 1024, before
 any permission, fetch or socket step ([Errors and timing]). From these values the user agent:
 
-- fetches `https://<S>/.well-known/multicast-receive` with the document as client, mode `cors`,
+- fetches the sender's consent document, at `https://<S>/.well-known/multicast-receive` or at the URL that a DNSSEC-validated record in S's reverse zone names, with the document as client, mode `cors`,
   credentials omitted and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content
   rules, Local Network Access and CORS apply as they do to `fetch()` of the same URL
   ([Consent model] step 2);

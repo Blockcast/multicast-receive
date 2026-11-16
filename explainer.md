@@ -162,7 +162,9 @@ Games and conferencing services that already distribute state or media over mult
 
 ### The same channel over the air
 
-A broadcaster that sends a channel by multicast can also put it in an ATSC 3.0 or 5G Broadcast emission that carries it unchanged (draft-ramadan-mboned-mcast-manifest-01 §4). Where a gateway on the viewer's home network turns the broadcast back into that multicast, the user agent receives it by its ordinary native join. The page is the same, and consent is still fetched over HTTPS from S. No browser reads a tuner for this: the gateway does.
+A broadcaster that sends a channel by multicast can also put it in an ATSC 3.0 or 5G Broadcast emission that carries it unchanged, on the same (S, G) and port (draft-ramadan-mboned-mcast-manifest-01 §4). The page is the same, and consent is still fetched over HTTPS from S. Scans of ATSC 3.0 emissions in Las Vegas, an unpublished field observation, found private addresses. ATSC A/331 §6.1 allows a destination in a local-scope range, and a flow in that range is no channel of this API.
+
+Without the page driving a tuner, a broadcast could reach the user agent in three ways, none of them specified: a gateway on the home network, whose multicast the ordinary native join receives; a network interface that a phone's modem presents; or the receiver stack of a television or set-top box, read by the maker's own browser. In none does the page supply anything about the broadcast: an ATSC 3.0 emission's own signalling says which flows it carries (ATSC A/330 §7.1.1; A/331 §6.3). No browser has a broadcast path for this API. Of the ATSC 3.0 tuners read for this proposal, only the developer editions and commercial models of one family of network tuners document a mode that forwards an emission's multicast packets to the LAN, and nothing read says that the addresses are kept or that a join starts it (design-notes.md, [Broadcast receivers: the same channel over the air](design-notes.md#broadcast-receivers-the-same-channel-over-the-air)).
 
 ## Alternatives considered
 
@@ -199,7 +201,7 @@ Works everywhere but sends one copy per viewer. Not rejected: it is the fallback
 
 ### A tuner API for pages, or a tuner driven over WebUSB
 
-- Cons: the W3C TV Control API exposed television sources, scanning and television channels to pages. W3C closed its group in 2017 when a review found "no intention among respondents to build products based on the API at this time". WebUSB ships only in Chromium-based browsers, and a tuner that the page drives gets none of this API's guarantees.
+- Cons: the W3C TV Control API exposed television sources, scanning and television channels to pages. W3C closed its group in 2017 when a review found "no intention among respondents to build products based on the API at this time". A page can already drive a USB tuner over WebUSB as an application, as a page of ours does in Chrome, but WebUSB ships only in Chromium-based browsers, and a tuner that the page drives gets none of this API's guarantees.
 - Reason for rejection: neither is needed. A broadcast that carries the channel unchanged is one more way the channel reaches the device, and the sender's consent document says which origins may receive it. See design-notes.md, [Broadcast receivers: the same channel over the air](design-notes.md#broadcast-receivers-the-same-channel-over-the-air).
 
 ### Page-verified integrity
@@ -254,7 +256,7 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. A relay is found by anycast discovery, which reaches the nearest relay that advertises the RFC 7450 §7 addresses, or through an AMTRELAY record that DNSSEC validates; a sender whose reverse zone is unsigned, or a browser that cannot validate, gets no DNS-located relay, and the page falls back to unicast. A forged DNS answer is never used; a forged Relay Advertisement or a hostile anycast relay can carry or drop a stream, and no relay can inject into one.
 7. **Shared airtime.** On Wi-Fi a membership uses airtime that other devices share. The ceilings and the loss breaker bound this but do not remove it.
 8. **Implementer interest.** No engine has signalled support, and Chromium declined the earlier design in 2021.
-9. **Broadcast receivers.** A modem or tuner that presents a network interface inside the device is not reached by the native join by default: on Linux the join follows the routing table, and a host's reverse-path check can drop S's datagrams there. And reception through any broadcast receiver depends on where the device is, so delivery and its timing can show a granted page the device's location, which the prompt does not name.
+9. **Broadcast receivers.** A channel is on a broadcast only where an emission carries it on the channel's own addresses, and that is for the broadcast standards body and the broadcaster to arrange. A modem or tuner that presents a network interface inside the device is not reached by the native join by default: on Linux the join follows the routing table, and a host's reverse-path check can drop S's datagrams there. And reception through any broadcast receiver depends on where the device is, so delivery and its timing can show a granted page the device's location, which the prompt does not name.
 
 ## Stakeholder Feedback / Opposition
 

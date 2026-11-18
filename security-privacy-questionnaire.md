@@ -28,8 +28,9 @@ signal ([Proposed API]).
   - whether the network has inter-domain multicast reach and, with the AMT gateway on, whether it
     delivers native multicast, from the time to the first datagram;
   - on a network without native multicast, for a page whose own sender publishes AMTRELAY records,
-    whether the AMT switch is on, whether the client resolves only through the system resolver, and
-    whether a proxy applies to the relay or the WebRTC IP-handling policy rules out non-proxied UDP;
+    whether the AMT switch is on, whether the client's resolver can validate the sender's DNSSEC
+    chain, and whether a proxy applies to the relay or the WebRTC IP-handling policy rules out
+    non-proxied UDP;
   - from a `"network"` close of a membership on the AMT path, a hint of when a change to the proxy
     settings or to the WebRTC IP-handling preference or policy ruled out its relay;
   - whether the operating system reports the link as metered and, from an `"oversubscribed"` close
@@ -65,13 +66,14 @@ signal ([Proposed API]).
 
 The network also sees the subscription: on-path observers see `(S, G)` joins on the local link and,
 through the home router, at the ISP's access router. On the AMT path the relay and observers of the
-relay leg see the receiver's IP address and `(S, G)`. The AMTRELAY query shows S to the user's
-resolver, and to on-path observers where DNS is not encrypted. It runs before the proxy and
-IP-handling checks and never through the proxy, so a user whose proxy or policy keeps the
-membership native still shows S to the resolver ([Privacy considerations]). The design record gates all
-of these behind the user permission ([What TLS provides and what this profile provides],
-[Consent model] step 1), and the AMT fallback, the AMTRELAY query included, also behind the AMT
-switch ([AMT gateway: networks without native SSM]).
+relay leg see the receiver's IP address and `(S, G)`. The DNSSEC-validated anycast and AMTRELAY
+queries show S and their timing to the validating resolver and authoritative servers; DNSSEC
+authenticates the answer but does not hide the query. They run before the proxy and IP-handling
+checks and never through the proxy, so a user whose proxy or policy keeps the membership native
+still shows S to the resolver ([Privacy considerations]). An unsigned, bogus, or conflicting answer
+selects no relay. The design record gates all of these behind the user permission ([What TLS provides
+and what this profile provides], [Consent model] step 1), and the AMT fallback, the DNS queries
+included, also behind the AMT switch ([AMT gateway: networks without native SSM]).
 
 ## 2.2. Do features in your specification expose the minimum amount of information necessary to implement the intended functionality?
 
@@ -152,8 +154,8 @@ Yes, all behind the permission ([Privacy considerations]):
 - Whether the network has inter-domain multicast reach ("a few bits of network fingerprint") and,
   with the AMT gateway on, whether it delivers native multicast.
 - On a network without native multicast, for a page whose own sender publishes AMTRELAY records:
-  whether the AMT switch is on, whether the client resolves only through the system resolver, and
-  whether a proxy applies to the relay or the WebRTC IP-handling policy rules out non-proxied UDP.
+  whether the AMT switch is on, whether the client's resolver can validate the sender's DNSSEC chain,
+  and whether a proxy applies to the relay or the WebRTC IP-handling policy rules out non-proxied UDP.
 - Whether the operating system reports the link as metered.
 - Whether other sites in the profile, or other grants on the device, are receiving: through the
   shared per-network-context memory budget, the service-wide CPU budgets and the single receive
@@ -184,9 +186,9 @@ any permission, fetch or socket step ([Errors and timing]). From these values th
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps
   ([Security considerations], "Covert channel" row);
-- on the AMT path, sends RFC 7450 messages only to global-unicast relays on port 2268 that the
-  AMTRELAY record in S's reverse DNS zone names, or that a Relay Advertisement from such a relay
-  names ([AMT gateway: networks without native SSM]).
+- on the AMT path, sends RFC 7450 messages only to global-unicast relays on port 2268 selected by
+  the DNSSEC-validated anycast and localized AMTRELAY answers in S's reverse DNS zone; a Relay
+  Advertisement cannot change that endpoint ([AMT gateway: networks without native SSM]).
 
 ## 2.9. Do features in this specification enable access to device sensors?
 
@@ -223,9 +225,10 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 - Other devices on the user's network: on Wi-Fi a membership takes airtime that every station on
   the access point shares, and a switch that does not snoop IGMP or MLD floods the stream to every
   port ([Consent model] step 1; [Security considerations], "Amplification and resource abuse" row).
-- AMT relays must be global unicast on port 2268. Through the IPv6 public-addresses-at-home gap, a
-  rebinding or forged DNS answer can name a home device with a global IPv6 address, which then
-  receives small AMT messages on port 2268 ([Security considerations], "DNS rebinding" row).
+- AMT relays must be global unicast on port 2268 and come from DNSSEC-validated answers. A signed
+  but malicious or misconfigured reverse zone can still name a home device with a global IPv6
+  address, which then receives small AMT messages on port 2268 ([Security considerations], "DNS
+  rebinding" row); an unsigned or forged answer is rejected.
 - With the AMT switch on, a sender that holds S's reverse zone can point Relay Discovery at port
   2268 of any global unicast address, within the join budget (1/s, burst 32), and its page learns
   from delivery or a `"network"` close whether a relay answered there ([Security considerations],
@@ -337,7 +340,9 @@ Yes ([Errors and timing]):
   consent.
 - `closed` resolves with `"closed"`, `"oversubscribed"`, `"consent-withdrawn"` or `"network"`. These
   arrive after a successful open, except `"closed"` when the page's `close()` stopped a pending
-  open, so the design record counts none as a timing oracle. Silence after open has no signal.
+  open, so the design record counts none as a timing oracle. After native data has arrived,
+  inactivity alone does not trigger handover; the browser uses the active-channel expected-rate,
+  loss, CE, and authenticated-cadence thresholds in [Consent UX and adaptive path selection].
 - DevTools Issues, NetLog and UMA record the causes; the page cannot read the DevTools Issues.
 
 The remaining distinguishability is in the "Port scanning" row of [Security considerations].
@@ -352,6 +357,7 @@ Not addressed in the design record yet.
 
 [AMT gateway: networks without native SSM]: design-notes.md#amt-gateway-networks-without-native-ssm
 [Bind semantics]: design-notes.md#bind-semantics
+[Consent UX and adaptive path selection]: design-notes.md#consent-ux-and-adaptive-path-selection
 [Consent model]: design-notes.md#consent-model
 [Errors and timing]: design-notes.md#errors-and-timing
 [Goals]: design-notes.md#goals

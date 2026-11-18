@@ -192,9 +192,9 @@ The browser, rather than the page, presents an origin-scoped dialog before the f
 
 Desktop and mobile browsers show a persistent browser-owned indicator while a membership is active. It names the origin, channel state, and whether native multicast or AMT is carrying the stream, and it provides revocation. Page content cannot draw this indicator or select a relay.
 
-The browser measures authenticated bytes, CE marks, loss, and delivery gaps over a rolling window. It reports aggregate CE feedback on QUIC multicast through MC_ACK and may report it to other senders over their consent-authorized unicast control channel. A sustained receive rate below the declared maximum, together with loss or silence across three intervals, causes the browser to try the sender-authorized AMT path before exposing a network close for unicast fallback.
+The browser measures authenticated bytes, CE marks, loss, and delivery gaps over a rolling window. It reports aggregate CE feedback on QUIC multicast through MC_ACK and may report it to other senders over their consent-authorized unicast control channel. `maxBitrate` is an admission ceiling, not an expected receive rate. Two seconds of silence before the first authenticated datagram permits an AMT attempt. After authenticated data has arrived, silence alone never changes path. Three consecutive five-second intervals with loss above the authenticated loss-breaker threshold or the configured CE-congestion signal cause the browser to try the sender-authorized AMT path before exposing a network close for unicast fallback.
 
-Relay discovery validates DNSSEC, resolves the sender's anycast service name first, and then follows the authenticated localized relay record. A page cannot select either endpoint.
+Relay discovery validates DNSSEC at the browser's validating-resolver boundary, resolves the sender's anycast service name first, and then follows the authenticated localized relay record. Insecure, bogus, missing, or contradictory answers fail closed. A page cannot select either endpoint.
 
 ## Accessibility, Internationalization, Privacy, and Security Considerations
 
@@ -223,7 +223,7 @@ Relay discovery validates DNSSEC, resolves the sender's anycast service name fir
 3. **Is global SSM "local"?** Every open requires `local-network`, which over-asks for public sources and also gives the origin Local Network Access for fetches. The LNA owners decide this in WICG/local-network-access#6.
 4. **Other applications on the same host.** A native join makes the operating system accept everything S sends to G, on every port, and on Linux, ChromeOS and Android another local socket bound to that port receives it too. The browser cannot filter for other applications.
 5. **Sender deployability.** S needs a certificate for its IP address (Let's Encrypt issues them) and must sign every flow. Anycast, CDN and cloud source addresses, which often cannot publish AMTRELAY records in their reverse zone, are harder to serve.
-6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. A forged AMTRELAY answer can reroute a stream, which drops it but cannot inject into it.
+6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. DNSSEC validation failure can deny AMT and leave the page on native or unicast fallback. A forged unsigned AMTRELAY answer is never used, and cannot inject into a stream.
 7. **Shared airtime.** On Wi-Fi a membership uses airtime that other devices share. The ceilings and the loss breaker bound this but do not remove it.
 8. **Implementer interest.** No engine has signalled support, and Chromium declined the earlier design in 2021.
 

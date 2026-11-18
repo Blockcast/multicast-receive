@@ -235,9 +235,7 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 
 The first open shows a permission prompt and needs transient activation, which the browser process
 checks. The design record proposes one grouped prompt for `multicast-receive` and `local-network`; the
-exact strings belong to Chrome's UX writers ([Consent model] step 1). Nothing in the browser UI
-shows that a tab is receiving; whether an in-use indicator is needed is a question for Chrome's
-permission UX reviewers ([Privacy considerations]).
+exact strings belong to Chrome's UX writers ([Consent model] step 1). The browser also shows a persistent, browser-owned in-use indicator on desktop and mobile while a membership is active. It names the origin, channel state, and native/AMT path and provides revocation. Page content cannot control or imitate it.
 
 ## 2.13. What temporary identifiers do the features in this specification create or expose to the web?
 

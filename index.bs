@@ -6,6 +6,7 @@ Status: UD
 Org: W3C
 ED: https://github.com/Blockcast/multicast-receive
 Editor: Omar Ramadan, Blockcast https://www.blockcast.net, omar@blockcast.net
+Editor: Jake Holland, Akamai https://www.akamai.com
 Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages.
 Markup Shorthands: markdown yes
 Boilerplate: logo no, conformance no
@@ -102,6 +103,26 @@ dictionary MulticastReceiverOpenInfo {
   MulticastIntegrityScheme integrityScheme;
 };
 </xmp>
+
+<h2 class=non-normative id=consent-ux>Consent and browser chrome</h2>
+
+<em>This section is non-normative.</em>
+
+A user agent presents an origin-scoped consent dialog before the first open that would join a multicast channel. The dialog names the requesting origin and sender, states that multicast payloads are shared on the network and are authenticated but not confidential, and explains that the join can consume local-network bandwidth and expose the join to the access network or an AMT relay. It offers <strong>Allow once</strong>, <strong>Allow for this site</strong>, and <strong>Block</strong>; a dismissal is equivalent to Block. The dialog is shown in the browser UI and cannot be drawn or imitated by page content.
+
+The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt is denied. Existing grants are not copied into such a profile.
+
+While a membership is active, desktop and mobile user agents show a browser-owned status indicator associated with the origin. It exposes the origin, sender, channel state, and transport (native multicast or AMT), and provides a path to revoke the grant and close memberships. The indicator never exposes payload data or a page-controlled relay. It is available to assistive technologies and remains visible while the page is backgrounded.
+
+<h2 class=non-normative id=congestion-and-fallback>Congestion feedback and AMT fallback</h2>
+
+<em>This section is non-normative.</em>
+
+The user agent counts received ECN-CE marks, authenticated datagrams, bytes, and delivery gaps over a rolling interval. For a QUIC multicast channel it reports aggregate CE counts through the channel's existing MC_ACK feedback. For a non-QUIC sender, the user agent may report the same aggregate through the sender's consent-authorized unicast control connection; the page cannot forge or emit this feedback. Senders use CE density and loss to reduce their sending rate.
+
+A user agent compares the authenticated receive rate with the sender-declared <code>maxBitrate</code> and requires a sustained deficit over at least three measurement intervals, with packet loss or silence, before declaring native multicast unhealthy. It first attempts the sender-authorized AMT path. If AMT is unavailable, the page receives a close reason and can use its unicast fallback. A transient Wi-Fi pause does not trigger a path change.
+
+Endpoint discovery uses DNSSEC validation. The user agent resolves the sender's anycast service name first, then follows the DNSSEC-authenticated localized relay record for the selected service location. Unsigned or contradictory answers are treated as unavailable and never select a relay. The page cannot choose either the anycast name or localized relay.
 
 <h2 class=non-normative id=security-privacy>Security and Privacy considerations</h2>
 

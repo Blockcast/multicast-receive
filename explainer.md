@@ -5,6 +5,7 @@ A native, receive-only, source-specific multicast API for ordinary HTTPS pages.
 ## Authors:
 
 - Omar Ramadan (Blockcast)
+- Jake Holland (Akamai)
 
 ## Participate
 
@@ -185,9 +186,19 @@ Works everywhere but sends one copy per viewer. Not rejected: it is the fallback
 - Cons: script would see unauthenticated network bytes, the "mixed content" objection Chromium raised against the earlier design in 2021.
 - Reason for rejection: the user agent verifies, so the page sees only signed bytes.
 
+## Consent dialog and status indicator
+
+The browser, rather than the page, presents an origin-scoped dialog before the first join. It names the page origin and sender, says that multicast data is authenticated but shared and therefore not confidential, and describes bandwidth and network-observability costs. The choices are Allow once, Allow for this site, or Block. Dismissal blocks the join. Incognito, Guest, private-browsing, ephemeral, and other non-persistent secure profiles do not show a prompt or retain a grant, so a prompt-required open is denied.
+
+Desktop and mobile browsers show a persistent browser-owned indicator while a membership is active. It names the origin, channel state, and whether native multicast or AMT is carrying the stream, and it provides revocation. Page content cannot draw this indicator or select a relay.
+
+The browser measures authenticated bytes, CE marks, loss, and delivery gaps over a rolling window. It reports aggregate CE feedback on QUIC multicast through MC_ACK and may report it to other senders over their consent-authorized unicast control channel. A sustained receive rate below the declared maximum, together with loss or silence across three intervals, causes the browser to try the sender-authorized AMT path before exposing a network close for unicast fallback.
+
+Relay discovery validates DNSSEC, resolves the sender's anycast service name first, and then follows the authenticated localized relay record. A page cannot select either endpoint.
+
 ## Accessibility, Internationalization, Privacy, and Security Considerations
 
-**Accessibility and internationalization.** The only UI is the browser's existing permission prompt, and addresses are IP literals, so there is no text to localize.
+**Accessibility and internationalization.** The browser-owned permission dialog and active-membership indicator are localized browser UI and exposed to assistive technologies. Addresses are IP literals, so the API adds no page text to localize.
 
 **Security.**
 

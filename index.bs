@@ -124,6 +124,8 @@ A user agent treats <code>maxBitrate</code> as an admission ceiling, not an expe
 
 Endpoint discovery uses DNSSEC validation at the browser's validating-resolver boundary. The user agent resolves the sender's anycast service name first, then follows the DNSSEC-authenticated localized relay record for the selected service location. Insecure, bogus, missing, or contradictory answers are treated as unavailable and never select a relay. DNSSEC authenticates relay routing, while the sender certificate and signed manifests authenticate consent and payloads. The page cannot choose either endpoint.
 
+A Relay Advertisement is accepted only from the selected endpoint and cannot select or replace it.
+
 <h2 class=non-normative id=security-privacy>Security and Privacy considerations</h2>
 
 <em>This section is non-normative.</em>

@@ -41,7 +41,8 @@ signal ([Proposed API]).
   - a local "UDP port in use" oracle at the join budget, for a page that runs its own sender
     ([Security considerations], "Port scanning" row);
   - with the AMT switch on, for a page whose own sender holds S's reverse zone, whether a relay
-    answered at port 2268 of a global unicast address that the sender pointed Relay Discovery at,
+    answered at port 2268 of a global unicast address selected by the sender's DNSSEC-authenticated
+    anycast and localized AMTRELAY answers,
     within the join budget, from delivery or a `"network"` close ([Security considerations],
     "Port scanning" row).
 - New to other parties ([Privacy considerations]):
@@ -229,9 +230,9 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
   but malicious or misconfigured reverse zone can still name a home device with a global IPv6
   address, which then receives small AMT messages on port 2268 ([Security considerations], "DNS
   rebinding" row); an unsigned or forged answer is rejected.
-- With the AMT switch on, a sender that holds S's reverse zone can point Relay Discovery at port
-  2268 of any global unicast address, within the join budget (1/s, burst 32), and its page learns
-  from delivery or a `"network"` close whether a relay answered there ([Security considerations],
+- With the AMT switch on, a sender that holds S's reverse zone can publish a DNSSEC-authenticated
+  answer selecting port 2268 of any global unicast address, within the join budget (1/s, burst 32),
+  and its page learns from delivery or a `"network"` close whether a relay answered there ([Security considerations],
   "Port scanning" and "Reflection through Relay Discovery" rows).
 
 ## 2.12. Do features in this specification allow an origin some measure of control over a user agent’s native UI?

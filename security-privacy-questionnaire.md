@@ -352,7 +352,8 @@ Yes ([Errors and timing]):
   arrive after a successful open, except `"closed"` when the page's `close()` stopped a pending
   open, so the design record counts none as a timing oracle. After authenticated native data has
   arrived, inactivity alone never moves a membership to AMT. Only sustained loss against the
-  sender's signed manifests starts an AMT attempt, and a CE mark never does
+  sender's signed manifests starts an AMT attempt (proposed; the prototype does not make this
+  move yet), and a CE mark never does
   ([AMT gateway: networks without native SSM], "Path").
 - DevTools Issues, NetLog and UMA record the causes; the page cannot read the DevTools Issues.
 

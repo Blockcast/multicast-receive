@@ -20,17 +20,18 @@ gives a close reason ([Proposed API], [Errors and timing]).
 
 Purposes: one-to-many live delivery to a web page that a user navigates to
 ([Motivating use cases], [The Isolated Contexts questions] Q1). `receiveTime` lets a page run
-packet-dispersion rate estimation across the authentication hold. `ecn` lets a page running QUIC
-over multicast report ECN counts, and gives a page receiving a FEC-protected flow a congestion
-signal ([Proposed API]).
+packet-dispersion rate estimation across the authentication hold. `ecn` gives a page a
+congestion signal: it treats a CE-marked datagram as a lost one when it picks a rendition, and can
+summarise marks to its own server. On a QUIC multicast channel the user agent's QUIC stack, never
+the page, reports ECN counts ([Proposed API]).
 
 - New to the page, all behind the permission ([Privacy considerations]):
   - whether the network has inter-domain multicast reach and, with the AMT gateway on, whether it
     delivers native multicast, from the time to the first datagram;
   - on a network without native multicast, for a page whose own sender publishes AMTRELAY records,
-    whether the AMT switch is on, whether the client's resolver can validate the sender's DNSSEC
-    chain, and whether a proxy applies to the relay or the WebRTC IP-handling policy rules out
-    non-proxied UDP;
+    whether the AMT switch is on, whether an anycast relay answers on the network, whether the
+    user agent can validate the sender's DNSSEC chain, and whether a proxy applies to the relay or
+    the WebRTC IP-handling policy rules out non-proxied UDP;
   - from a `"network"` close of a membership on the AMT path, a hint of when a change to the proxy
     settings or to the WebRTC IP-handling preference or policy ruled out its relay;
   - whether the operating system reports the link as metered and, from an `"oversubscribed"` close
@@ -40,16 +41,17 @@ signal ([Proposed API]).
     sender emits back-to-back trains, the capacity of the narrowest link between S and the user;
   - a local "UDP port in use" oracle at the join budget, for a page that runs its own sender
     ([Security considerations], "Port scanning" row);
-  - with the AMT switch on, for a page whose own sender holds S's reverse zone, whether a relay
-    answered at port 2268 of a global unicast address selected by the sender's DNSSEC-authenticated
-    anycast and localized AMTRELAY answers,
+  - with the AMT switch on, for a page whose own sender holds and signs S's reverse zone, whether
+    a relay answered at port 2268 of a global unicast address that the sender pointed Relay
+    Discovery at, where no anycast relay answers,
     within the join budget, from delivery or a `"network"` close ([Security considerations],
     "Port scanning" row).
 - New to other parties ([Privacy considerations]):
   - the sender, from the consent fetches: when a subscriber joined, its presence at cache-lifetime
     granularity and, within one lifetime, when it left; it does not learn what a subscriber
     decoded;
-  - the AMT relay, often run by the sender: each viewer's tunnel refreshes, at most 25 s apart, and
+  - the AMT relay, which is whichever one answers anycast discovery and otherwise the one the
+    sender's signed record names: each viewer's tunnel refreshes, at most 25 s apart, and
     its leave at close, so presence and departure at that granularity, behind the permission and
     the AMT switch;
   - the servers authoritative for S's reverse zone: the user's resolver and the time of the
@@ -67,11 +69,14 @@ signal ([Proposed API]).
 
 The network also sees the subscription: on-path observers see `(S, G)` joins on the local link and,
 through the home router, at the ISP's access router. On the AMT path the relay and observers of the
-relay leg see the receiver's IP address and `(S, G)`. The DNSSEC-validated anycast and AMTRELAY
-queries show S and their timing to the validating resolver and authoritative servers; DNSSEC
-authenticates the answer but does not hide the query. They run before the proxy and IP-handling
-checks and never through the proxy, so a user whose proxy or policy keeps the membership native
-still shows S to the resolver ([Privacy considerations]). An unsigned, bogus, or conflicting answer
+relay leg see the receiver's IP address and `(S, G)`. Anycast relay discovery sends no DNS
+query, but its Relay Discovery is a cleartext datagram to a well-known address: on-path observers,
+and whichever network originates the anycast prefix, learn the receiver's address and the time of
+the attempt, though not `(S, G)`. Where no anycast relay is found, the AMTRELAY query shows S and its
+timing to the resolver and authoritative servers; DNSSEC authenticates the answer but does not hide
+the query. The query runs after the IP-handling check and before the proxy check of the relay it
+returns, and never through the proxy, so a user whose proxy keeps the membership native still
+shows S to the resolver ([Privacy considerations]). An insecure, bogus or indeterminate answer
 selects no relay. The design record gates all of these behind the user permission ([What TLS provides
 and what this profile provides], [Consent model] step 1), and the AMT fallback, the DNS queries
 included, also behind the AMT switch ([AMT gateway: networks without native SSM]).
@@ -155,8 +160,9 @@ Yes, all behind the permission ([Privacy considerations]):
 - Whether the network has inter-domain multicast reach ("a few bits of network fingerprint") and,
   with the AMT gateway on, whether it delivers native multicast.
 - On a network without native multicast, for a page whose own sender publishes AMTRELAY records:
-  whether the AMT switch is on, whether the client's resolver can validate the sender's DNSSEC chain,
-  and whether a proxy applies to the relay or the WebRTC IP-handling policy rules out non-proxied UDP.
+  whether the AMT switch is on, whether an anycast relay answers on the network, whether the user
+  agent can validate the sender's DNSSEC chain, and whether a proxy applies to the relay or the
+  WebRTC IP-handling policy rules out non-proxied UDP.
 - Whether the operating system reports the link as metered.
 - Whether other sites in the profile, or other grants on the device, are receiving: through the
   shared per-network-context memory budget, the service-wide CPU budgets and the single receive
@@ -187,9 +193,10 @@ any permission, fetch or socket step ([Errors and timing]). From these values th
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps
   ([Security considerations], "Covert channel" row);
-- on the AMT path, sends RFC 7450 messages only to global-unicast relays on port 2268 selected by
-  the DNSSEC-validated anycast and localized AMTRELAY answers in S's reverse DNS zone; a Relay
-  Advertisement cannot change that endpoint ([AMT gateway: networks without native SSM]).
+- on the AMT path, sends RFC 7450 messages only to the anycast relay discovery addresses
+  (RFC 7450 section 7), to global-unicast relays on port 2268 that a DNSSEC-validated AMTRELAY
+  record in S's reverse DNS zone names, and to the global-unicast address in the Relay
+  Advertisement that echoes the discovery nonce ([AMT gateway: networks without native SSM]).
 
 ## 2.9. Do features in this specification enable access to device sensors?
 
@@ -226,13 +233,15 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 - Other devices on the user's network: on Wi-Fi a membership takes airtime that every station on
   the access point shares, and a switch that does not snoop IGMP or MLD floods the stream to every
   port ([Consent model] step 1; [Security considerations], "Amplification and resource abuse" row).
-- AMT relays must be global unicast on port 2268 and come from DNSSEC-validated answers. A signed
-  but malicious or misconfigured reverse zone can still name a home device with a global IPv6
+- AMT relays must be global unicast on port 2268 and come from anycast discovery, from a
+  DNSSEC-validated record, or from the Relay Advertisement that answers either. A signed but
+  malicious or misconfigured reverse zone, a network that answers the anycast address, or an
+  on-path forger of a Relay Advertisement can still name a home device with a global IPv6
   address, which then receives small AMT messages on port 2268 ([Security considerations], "DNS
-  rebinding" row); an unsigned or forged answer is rejected.
-- With the AMT switch on, a sender that holds S's reverse zone can publish a DNSSEC-authenticated
-  answer selecting port 2268 of any global unicast address, within the join budget (1/s, burst 32),
-  and its page learns from delivery or a `"network"` close whether a relay answered there ([Security considerations],
+  rebinding" row); an unvalidated DNS answer is never used.
+- With the AMT switch on, a sender that holds and signs S's reverse zone can, where no anycast relay answers, point Relay Discovery at port
+  2268 of any global unicast address, within the join budget (1/s, burst 32), and its page learns
+  from delivery or a `"network"` close whether a relay answered there ([Security considerations],
   "Port scanning" and "Reflection through Relay Discovery" rows).
 
 ## 2.12. Do features in this specification allow an origin some measure of control over a user agent’s native UI?
@@ -341,9 +350,10 @@ Yes ([Errors and timing]):
   consent.
 - `closed` resolves with `"closed"`, `"oversubscribed"`, `"consent-withdrawn"` or `"network"`. These
   arrive after a successful open, except `"closed"` when the page's `close()` stopped a pending
-  open, so the design record counts none as a timing oracle. After native data has arrived,
-  inactivity alone does not trigger handover; the browser uses authenticated loss, CE, and
-  manifest-evidence thresholds in [Consent UX and adaptive path selection].
+  open, so the design record counts none as a timing oracle. After authenticated native data has
+  arrived, inactivity alone never moves a membership to AMT. Only sustained loss against the
+  sender's signed manifests starts an AMT attempt, and a CE mark never does
+  ([AMT gateway: networks without native SSM], "Path").
 - DevTools Issues, NetLog and UMA record the causes; the page cannot read the DevTools Issues.
 
 The remaining distinguishability is in the "Port scanning" row of [Security considerations].

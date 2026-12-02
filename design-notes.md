@@ -10,17 +10,43 @@ A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS 
 
 ## Introduction
 
-Direct Sockets gives Isolated Web Apps TCP, UDP and (since M158) source-specific multicast. Every interface in the spec carries the `IsolatedContext` extended attribute (https://github.com/WICG/direct-sockets/blob/main/index.html, lines 64, 840, 1853, 2131). Chrome's latest written position on an open-web variant came with the IWA OWNER LGTM on the SSM Intent to Ship: "The previous justification for why multicast would create a privacy issues for the web platform (see also threads on net-dev@) still applies." (Reilly Grant, 2026-10-19, https://www.mail-archive.com/blink-dev@chromium.org/msg17787.html). The earlier statement was "As of now we don't have any prospects on turning this into an Open Web API" (GrapeGreen, 2023-02-20, https://github.com/WICG/direct-sockets/issues/15).
+This document records the design rationale for a purpose-built, receive-only `MulticastReceiver`
+interface. It is informative. The API contract is defined in `index.bs`, while wire formats and
+relay protocols remain in their respective IETF documents. Nothing in this record requires a
+particular browser engine, process model, operating system, permission name, or socket API.
 
-This explainer answers the question Chrome's own Isolated Contexts specification asks of every IWA-only API: "Can the scope of the API be reduced such that it no longer poses an unacceptable risk if exposed to an average web page?" (https://github.com/WICG/isolated-web-apps/blob/main/isolated-contexts.bs, line 138). It also answers the TAG, which told the IWA effort it "should document the mismatch for each IWA-only API" (jyasskin, 2025-05-28, https://github.com/w3ctag/design-reviews/issues/842), and it answers the net-dev objection we read Reilly Grant's 2026-10-19 note as pointing at (Ryan Sleevi, 2021-03-12, https://groups.google.com/a/chromium.org/g/net-dev/c/TjbMyPKuRHs) in the "Untrusted input and the Rule of 2" and "What TLS provides and what this profile provides" sections below.
+A page that only receives a source-specific multicast stream (S, G), which the sender has published
+for that origin, cannot address an application byte to a page-chosen host. The user agent performs
+source validation, consent checks, authentication, resource accounting, and transport selection.
+The page receives only authenticated payloads and cannot choose a destination, relay, or outbound
+payload. A conforming user agent may use native SSM, AMT, another authenticated tunnel, or reject the
+open when no viable path exists.
 
-For one Direct Sockets capability the answer is yes. A page that only *receives* a source-specific multicast stream (S, G), the datagrams that source address S sends to group address G, which the sender has explicitly published for that origin, with per-datagram authenticity enforced by the browser and hard resource caps, cannot address an application byte to a page-chosen host. The threats that make raw sockets unacceptable on the open web (SSRF, port scanning, DNS rebinding, cross-protocol attacks) depend on the page choosing a unicast destination and payload. This profile removes that choice. The one unicast request it makes to a page-chosen address, the consent fetch to the source IP, is an ordinary Fetch-spec fetch with the document as client, so it is bounded exactly as `fetch()` to an IP literal already is. On networks without native multicast the user agent's AMT gateway also sends RFC 7450 control messages, but only to the anycast relay discovery addresses of RFC 7450 section 7 and to global-unicast relays on port 2268 that a DNSSEC-validated AMTRELAY record (RFC 8777) in S's reverse DNS zone names, or that a Relay Advertisement answering one of those names, never to a page-chosen host.
+The interface is exposed only to secure contexts as defined by Secure Contexts. It is independent
+of Direct Sockets and of any installed-app or isolated-context API. Existing platform APIs remain
+unchanged.
 
-We propose a new, purpose-built `MulticastReceiver` interface exposed to secure contexts (a secure context is a page delivered over HTTPS, or from localhost or a loopback address, whose embedding ancestors are also secure, as the W3C Secure Contexts specification defines it; it is not the isolated context that Isolated Web Apps require). Direct Sockets' behaviour in IWAs is unchanged.
+### Implementation history and stakeholder feedback
+
+The remainder of this document records prior proposals, implementation experiments, and vendor or
+standards-group feedback. These passages explain design decisions but are not conformance
+requirements. In particular, references to Chrome, Chromium, Blink, Gecko, WebKit, or a feature flag
+describe one implementation or a stakeholder position, not the API's required architecture.
+
+The original rationale was motivated in part by the limits of installed-app socket APIs and by the
+earlier Akamai Multicast Receive API. The security invariants above are the browser-neutral result of
+that history.
 
 ### Implementation status
 
-In Chromium the interface would be built on the existing network-service multicast plumbing, including the source-specific multicast support Blockcast contributed (chromestatus 6208452397498368, "Source Specific Multicast for Direct Sockets API", "Enabled by default", desktop milestone 158; shipped by CL 8581753 "[Direct Sockets] Ship SourceSpecificMulticastInDirectSockets", submitted 2026-10-21, https://chromium-review.googlesource.com/changes/8581753/detail; 12 feature CLs among the 14 merged under Bug 461262401, the other two being a DevTools Frontend roll and a revert, https://chromium-review.googlesource.com/changes/?q=bug:461262401+status:merged; the seccomp allowlist is CL 7641869 "Allow MCAST_JOIN/LEAVE_SOURCE_GROUP in network service seccomp filter").
+No engine currently implements the complete proposal. A conforming implementation may use native
+SSM, an authenticated tunnel, or another user-agent-controlled receive service. Platform support is
+tracked separately from API conformance: a platform may lack native SSM, AMT, an OS permission, or
+an entitlement and must then produce the defined failure behavior without weakening consent or
+authentication. Chromium, Gecko, WebKit, and native embedders are independent implementation paths.
+
+The historical Chromium Direct Sockets work is retained below as stakeholder and implementation
+context. It is not a requirement for this API.
 
 ## Motivating use cases
 
@@ -55,15 +81,15 @@ Isolated Contexts asks three questions of an IWA-only API (https://github.com/WI
 - Enforce per-datagram authenticity in the user agent, so pages only ever see bytes the named sender signed.
 - Bound resource use (memberships, join rate, bitrate, ingress packet rate, sources) so a page cannot create network state or burn CPU at scale.
 - Add no way to send application bytes to any host.
-- Keep Direct Sockets' behaviour in IWAs byte-identical; IWAs also gain `MulticastReceiver`, under the same rules as other secure contexts.
-- Ship through the normal web-exposed Chromium process (TAG review, origin trial, API OWNER review), not the IWA process.
+- Keep existing platform socket APIs unchanged; `MulticastReceiver` has its own browser-side
+  security boundary.
 
 ## Non-goals
 
 - TCP, `TCPServerSocket`, connected or bound unicast UDP.
 - Any-source multicast; sending to multicast groups.
 - AMT or relay discovery in the page.
-- Loopback, link-local and site-local groups, and loopback and link-local sources (the constructor throws `TypeError` for a group outside the global SSM ranges or a source in loopback or link-local space; private sources are allowed, under the `local-network` grant every open needs).
+- Loopback, link-local and site-local groups, and loopback and link-local sources (the constructor throws `TypeError` for a group outside the global SSM ranges or a source in loopback or link-local space; private sources are allowed when the user agent's local-network capability permits them).
 - Shared or Service workers.
 - Confidentiality of multicast payloads. One-to-many delivery cannot be confidential to a single recipient; applications that need it encrypt at the application layer with keys fetched over HTTPS. See "What TLS provides and what this profile provides".
 - A general "sockets for the web" argument.

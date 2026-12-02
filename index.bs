@@ -47,16 +47,16 @@ such as <code>manifest-ed25519-2</code>, and the browser profile's limits are de
 (sections 5, 7, 8 and 11.2); the same records for Media over QUIC and the receiver's ECN handling, in
 [[MOQ-MULTICAST]] (sections 5.1 and 7.2); forward error correction, in [[MOQ-FEC-CORE]].
 
-<h2 class=non-normative id=api>API</h2>
+<h2 id=api>API</h2>
 
-<em>This section is non-normative.</em> It stays non-normative until this draft defines the
-interface's algorithms; nothing in this document is normative yet.
+This section defines the observable contract of the interface. A user agent may use native
+source-specific multicast, an authenticated tunnel, or another implementation strategy, provided
+that the requirements below and the security properties in this specification are met.
 
 The IDL below is copied from the explainer's
-<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>. This draft does not define the
-interface's behaviour yet; the <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#proposed-api">Proposed API</a> and
-<a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a> sections of design-notes.md
-describe it informatively.
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>.
+The processing and conformance sections below define the interoperable observable behaviour. The
+design record remains informative and records implementation history.
 
 <xmp class=idl>
 [Exposed=(Window,DedicatedWorker), SecureContext]
@@ -82,7 +82,7 @@ dictionary MulticastReceiverOptions {
   required DOMString groupAddress;
   // IP literal of S, without a zone identifier; a loopback or link-local source (0.0.0.0 and :: included),
   // a multicast, limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped source, or one of another address family than
-  // groupAddress throws TypeError; every open needs "local-network"
+  // groupAddress throws TypeError; every open may also need a user-agent local-network capability
   required DOMString sourceAddress;
   // destination port of the group traffic (the port this profile binds);
   // named as in UDPSocket bound mode
@@ -104,19 +104,105 @@ dictionary MulticastReceiverOpenInfo {
 };
 </xmp>
 
-<h2 class=non-normative id=consent-ux>Consent and browser chrome</h2>
+<h3 id=processing-model>Processing model</h3>
 
-<em>This section is non-normative.</em>
+The following steps are normative. “The relevant settings object” is the settings object of the
+global object that created the receiver.
 
-A user agent presents an origin-scoped consent dialog before the first open that would join a multicast channel. The dialog names the requesting origin and sender, states that multicast payloads are shared on the network and are authenticated but not confidential, and explains that the join can consume local-network bandwidth and expose the join to the access network or an AMT relay. It offers <strong>Allow once</strong>, <strong>Allow for this site</strong>, and <strong>Block</strong>; a dismissal is equivalent to Block. The dialog is shown in the browser UI and cannot be drawn or imitated by page content.
+<ol>
+<li>The constructor MUST parse <code>groupAddress</code> and <code>sourceAddress</code>. It MUST
+throw <code>TypeError</code> if either value is not an IP literal, if the address families differ,
+if the group is outside the source-specific multicast ranges, if the source is multicast,
+unspecified, loopback, link-local, limited-broadcast, IPv4-mapped, or otherwise unusable as an SSM
+source, or if <code>localPort</code> is outside 1024–65535. The constructor MUST perform no
+permission, consent, DNS, or network operation.</li>
+<li>Before joining, the user agent MUST check secure context, Permissions Policy, the multicast
+capability permission, and any local-network capability required by the selected path. A denied
+check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
+transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
+persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
+Private or ephemeral profiles MUST NOT copy or persist a grant. Revocation MUST close every active
+receiver for that origin with <code>consent-withdrawn</code>.</li>
+<li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
+settings object. A worker MAY use an existing grant without prompting. A worker MUST NOT create a
+persistent grant by itself. Terminating the worker or discarding its global object MUST close its
+memberships.</li>
+<li>After permission succeeds, the user agent MUST fetch the sender consent resource over HTTPS and
+apply ordinary secure-context, CSP, CORS, and mixed-content checks. The response MUST authorize the
+requesting origin and the exact source, group, and port. A failed fetch, invalid certificate,
+failed authorization, malformed consent document, or missing channel MUST reject
+<code>opened</code> with <code>NetworkError</code> without exposing the response body to script.</li>
+<li>The user agent MUST authenticate datagrams before delivering them to script. It MUST reject
+malformed manifests, unknown keys, invalid signatures, replayed sequence or epoch values, and
+unauthorized manifest rollovers. Authentication failure MUST cause a gap or a
+<code>NetworkError</code>, but MUST never deliver an unauthenticated payload.</li>
+<li>The user agent MUST attempt a native SSM join when available. If the native path has not
+produced an authenticated datagram by the bounded fallback deadline, the user agent MAY attempt an
+authenticated tunnel such as AMT. It MUST select a relay without page input and MUST validate relay
+advertisements and DNS-located relay records according to the AMT and DNSSEC requirements in this
+specification. Native and tunnel delivery MUST NOT be exposed as two simultaneous streams.</li>
+<li>On the first authenticated datagram, the user agent MUST resolve <code>opened</code> with a
+<code>ReadableStream</code>, the signed <code>maxBitrate</code>, and the integrity scheme. The
+stream MUST contain only authenticated datagrams. The user agent MUST coarsen
+<code>receiveTime</code> using the timing rules of the relevant global object.</li>
+<li><code>close()</code> MUST be idempotent. It MUST stop delivery, leave any membership, and resolve
+<code>closed</code> with <code>closed</code>. Closing before <code>opened</code> settles MUST reject
+<code>opened</code> with <code>AbortError</code>. A transport or resource failure MUST resolve
+<code>closed</code> with the specified reason and MUST NOT expose implementation-specific socket
+errors.</li>
+</ol>
+
+The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
+this draft. A user agent MUST verify the canonical signed bytes, key identity, manifest expiry,
+epoch and sequence-window rules, and authorized channel tuple defined by the referenced profile.
+Changing any of those rules requires a new integrity-scheme identifier. A user agent MUST fail
+closed when the profile is unavailable or its version is not understood.
+
+<h3 id=platform-conformance>Platform and implementation conformance</h3>
+
+Conformance is defined by the API contract, not by a particular operating-system facility. A
+conforming user agent on macOS, Windows, Linux, Android, iOS, or another platform MUST implement
+the same constructor, permission, consent, authentication, stream, close, and error semantics.
+The transport MAY be native SSM, AMT, another authenticated tunnel, or unavailable. If no viable
+transport exists, <code>opened</code> MUST reject with <code>NetworkError</code> after the consent
+and fallback timing requirements, and the user agent MUST leave no membership behind.
+
+For an IPv4 or IPv6 source and group, an AMT implementation MUST support every address-family
+combination that its relay and platform can route: IPv4 inner/IPv4 outer, IPv4 inner/IPv6 outer,
+IPv6 inner/IPv4 outer, and IPv6 inner/IPv6 outer. Native IPv4 joins MUST use IGMPv3 source
+filtering, and native IPv6 joins MUST use MLDv2 source filtering. An implementation that cannot
+provide one family MUST fail that open consistently; it MUST NOT silently substitute a wrong-family
+relay when a same-family relay is available.
+
+<h3 id=congestion-contract>Congestion and bitrate contract</h3>
+
+The user agent MUST expose the received ECN codepoint after AMT decapsulation and MUST NOT require
+a page or sender to support QUIC acknowledgement frames. The API does not mandate a sender-feedback
+protocol. A page may react to <code>ce</code> as an application signal, while a sender may use a
+separate protocol-specific feedback channel.
+
+<code>maxBitrate</code> is an unsigned bits-per-second admission ceiling signed by the sender's
+consent document. Missing, zero, conflicting, stale, or unsigned values MUST cause the channel to
+be rejected. The value MUST NOT be presented as a measured receive rate. A manifest update MAY lower
+the ceiling for new admissions and MUST NOT silently raise an existing membership above the user
+agent's resource limit.
+
+<h2 id=consent-ux>Consent and user-agent UI</h2>
+
+The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
+
+The user agent MUST NOT prompt again for an open covered by a persisted origin grant unless the user
+has revoked that grant, the profile is private or ephemeral, or the requested capability has
+materially changed. A temporary grant MUST expire when its defined profile or browsing-session scope
+ends. The ordinary secure-transport indicator remains the indicator for HTTPS; the active-membership
+indicator is an additional browser-owned indicator because an HTTPS lock does not describe a shared
+multicast join or its network-observable side effects.
 
 The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt is denied. Existing grants are not copied into such a profile.
 
 While a membership is active, desktop and mobile user agents show a browser-owned status indicator associated with the origin. It exposes the origin, sender, channel state, and transport (native multicast or AMT), and provides a path to revoke the grant and close memberships. The indicator never exposes payload data or a page-controlled relay. It is available to assistive technologies and remains visible while the page is backgrounded.
 
-<h2 class=non-normative id=congestion-and-fallback>Congestion feedback and AMT fallback</h2>
-
-<em>This section is non-normative.</em>
+<h2 id=congestion-and-fallback>Congestion feedback and AMT fallback</h2>
 
 The user agent reads the ECN field of every datagram, on the native path and through an AMT tunnel ([[RFC6040]], section 4.2), and delivers it to the page with the datagram. A CE mark is a rate signal. A page that offers several renditions treats a CE-marked datagram as it treats a lost one and moves to a lower rendition, the receiver-driven reaction that [[RFC3168]] (section 6) and [[RFC8085]] (section 4.1) describe for a sender that offers several groups. A sender sums what its receivers report and adjusts what it sends: on a QUIC multicast channel from the ECN counts that the channel's acknowledgement frames already carry (draft-jholland-quic-multicast-09, section 10.6), and otherwise from what the page reports to its own server. Beyond those frames the user agent sends no report to a sender.
 

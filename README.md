@@ -22,6 +22,12 @@ needs no install, no Isolated Web App and no Direct Sockets.
   explainer's IDL and points to design-notes.md for behaviour and for security and privacy.
 - [security-privacy-questionnaire.md](security-privacy-questionnaire.md): answers to the W3C TAG
   "Self-Review Questionnaire: Security and Privacy", drawn from design-notes.md.
+- [standards-review.md](standards-review.md): comparison with WICG/W3C review patterns, vendor
+  positions, TAG concerns, and remaining standards work.
+- [wpt-plan.md](wpt-plan.md): browser-neutral Web Platform Tests plan for permissions, workers,
+  authentication, transport families, lifecycle, and privacy behavior.
+- [implementation-status.md](implementation-status.md): conservative source, build, and runtime
+  evidence by user agent and platform.
 
 The explainer, the design notes and the questionnaire are informative. The mechanisms they
 describe are defined in the IETF drafts below, and those drafts govern.

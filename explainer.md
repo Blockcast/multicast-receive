@@ -125,7 +125,8 @@ async function startLive() {
   }
 }
 
-// The first open prompts, and a prompt needs a user gesture.
+// The first open requires browser-owned permission UI. A user agent may require
+// a user gesture for that prompt; a persisted grant opens without another prompt.
 liveButton.addEventListener('click', startLive);
 ```
 

@@ -54,8 +54,9 @@ source-specific multicast, an authenticated tunnel, or another implementation st
 that the requirements below and the security properties in this specification are met.
 
 The IDL below is copied from the explainer's
-<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>. This draft does not define the
-interface's behaviour. The design record remains informative and records implementation history.
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>.
+The processing and conformance sections below define the interoperable observable behaviour. The
+design record remains informative and records implementation history.
 
 <xmp class=idl>
 [Exposed=(Window,DedicatedWorker), SecureContext]
@@ -151,6 +152,12 @@ stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 errors.</li>
 </ol>
 
+The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
+this draft. A user agent MUST verify the canonical signed bytes, key identity, manifest expiry,
+epoch and sequence-window rules, and authorized channel tuple defined by the referenced profile.
+Changing any of those rules requires a new integrity-scheme identifier. A user agent MUST fail
+closed when the profile is unavailable or its version is not understood.
+
 <h3 id=platform-conformance>Platform and implementation conformance</h3>
 
 Conformance is defined by the API contract, not by a particular operating-system facility. A
@@ -182,7 +189,7 @@ agent's resource limit.
 
 <h2 id=consent-ux>Consent and user-agent UI</h2>
 
-The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that multicast payloads are shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
+The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
 
 The user agent MUST NOT prompt again for an open covered by a persisted origin grant unless the user
 has revoked that grant, the profile is private or ephemeral, or the requested capability has

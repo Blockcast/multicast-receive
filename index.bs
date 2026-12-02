@@ -184,6 +184,13 @@ agent's resource limit.
 
 The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that multicast payloads are shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
 
+The user agent MUST NOT prompt again for an open covered by a persisted origin grant unless the user
+has revoked that grant, the profile is private or ephemeral, or the requested capability has
+materially changed. A temporary grant MUST expire when its defined profile or browsing-session scope
+ends. The ordinary secure-transport indicator remains the indicator for HTTPS; the active-membership
+indicator is an additional browser-owned indicator because an HTTPS lock does not describe a shared
+multicast join or its network-observable side effects.
+
 The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt is denied. Existing grants are not copied into such a profile.
 
 While a membership is active, desktop and mobile user agents show a browser-owned status indicator associated with the origin. It exposes the origin, sender, channel state, and transport (native multicast or AMT), and provides a path to revoke the grant and close memberships. The indicator never exposes payload data or a page-controlled relay. It is available to assistive technologies and remains visible while the page is backgrounded.

@@ -28,6 +28,13 @@ needs to minimize the capability granted by each decision, name the origin and s
 shared-stream exposure in plain language, and provide persistent revocation. A page must not be able
 to imitate the browser indicator.
 
+The permission should be requested only for the first grant. Later opens covered by a persisted
+origin grant should proceed automatically until revocation or profile expiry. HTTPS's ordinary
+security indicator is insufficient because it identifies the secure origin but does not describe a
+shared `(S,G)` membership, its visibility to the access network or relay, or its bandwidth cost.
+The active-membership indicator is therefore an additional browser-owned surface, not a replacement
+for the HTTPS indicator.
+
 ### Capability scope
 
 The TAG review of Direct Sockets asked for higher-level APIs that express real user needs instead of

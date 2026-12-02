@@ -5,9 +5,9 @@ current, reproducible runtime evidence for the full proposal on that platform.
 
 | User agent / platform | API source | Permission UI | Native SSM | AMT | Fresh end-to-end playback |
 | --- | --- | --- | --- | --- | --- |
-| Chromium desktop Linux | partial | unverified | unit-tested | IPv4-inner AMT; IPv6-inner AMT not verified | unverified |
-| Chromium desktop macOS | partial | unverified | unit-tested | IPv4-inner AMT; IPv6-inner AMT not verified | unverified |
-| Chromium desktop Windows | partial | unverified | source/unit coverage | IPv4-inner AMT; IPv6-inner AMT not verified | unverified |
+| Chromium desktop Linux | partial | unverified | unit-tested | Four inner/outer AMT families covered by source/tests; runtime unverified | unverified |
+| Chromium desktop macOS | partial | unverified | unit-tested | Four inner/outer AMT families covered by source/tests; runtime unverified | unverified |
+| Chromium desktop Windows | partial | unverified | source/unit coverage | Four inner/outer AMT families covered by source/tests; runtime unverified | unverified |
 | Chromium Android | partial | source and APK evidence | device evidence exists for an older artifact | device AMT evidence exists, latest parity unverified | unverified for current source |
 | Chromium iOS | permission bridge and full-app work in progress | simulator launch only | entitlement-dependent | source path present | unverified |
 | Firefox desktop | source queue contains API and diagnostics | source coverage | source queue contains native backend | current queue is IPv4-inner; IPv6 AMT remains unverified | unverified for latest queue |
@@ -19,5 +19,6 @@ known revision, a trusted user action, permission persistence/revocation checks,
 path diagnostics, authenticated datagram counts, and decoded application output are captured.
 
 The specification requires a user agent to support each inner/outer AMT family combination that it
-advertises and to reject unsupported combinations consistently. The current Chromium and Firefox
-work is not yet evidence of that full four-way AMT matrix, so those cells remain explicitly open.
+advertises and to reject unsupported combinations consistently. Chromium source/tests now cover the
+four-way matrix, but no current browser/device playback receipt proves it. Firefox source/runtime
+evidence remains incomplete for the four-way matrix, so its cells remain explicitly open.

@@ -37,7 +37,11 @@ It is not a socket, and it is not an Isolated Web App feature. A page cannot sen
 
 ### Implementation status
 
-No browser implements `MulticastReceiver`. In Chromium it would reuse, behind its own browser interface, the network service's SSM support, which Direct Sockets in Isolated Web Apps has enabled by default from M158 (chromestatus 6208452397498368). Pages would not use Direct Sockets.
+No browser implements the complete proposal. The proposal does not require Direct Sockets,
+Chromium networking, a particular browser process model, or a particular operating-system socket
+API. Implementations may use native SSM, AMT, another authenticated tunnel, or reject an open when
+no viable path exists. Implementation status and platform test evidence belong in the project
+tracker, not in the API contract.
 
 ## User-Facing Problem
 
@@ -74,7 +78,11 @@ A page constructs a `MulticastReceiver` with three values: the group G, the sour
 An open runs in this order:
 
 1. **Arguments.** The constructor throws `TypeError` for a group outside the global SSM ranges (RFC 4607), a loopback or link-local source, a source and group of different address families, or a port below 1024. This happens before any permission or network step.
-2. **Policy and permission.** The Permissions Policy features `multicast-receive` (default allowlist `self`) and `local-network` must allow the frame. The user grants `multicast-receive` and the Local Network Access permission `local-network` in one prompt, which needs a user gesture. A dedicated worker can use an existing grant but never prompts.
+2. **Policy and permission.** The user agent checks the API's multicast capability and any
+local-network capability required by the selected path. A user agent may combine these checks in
+one prompt or present separate prompts, but the result is origin-scoped, profile-scoped, revocable,
+accessible browser UI. A dedicated worker can use an existing grant but never creates a persistent
+grant by itself.
 3. **Sender consent.** The user agent fetches `https://<S>/.well-known/multicast-receive` as a CORS fetch with the page as client, so CSP, mixed-content rules and Local Network Access apply as they do to `fetch()`. The response must name the page's origin, and a wildcard is not consent. The certificate must be issued for S's IP address, so consent involves no DNS. The document lists S's channels, their declared bitrates and signing keys; draft-ramadan-mboned-mcast-manifest-01 defines its format (§8.2), fetching and caching (§8.3) and the well-known URI (§11.1).
 4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-01 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
 5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-01 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-02 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
@@ -129,7 +137,9 @@ liveButton.addEventListener('click', startLive);
 
 ### Dependencies on non-stable features
 
-- **Local Network Access** (WICG). Every open requires `local-network`. It shipped in Chrome 142, Firefox has implemented most of it (mozilla/standards-positions#1260), and WebKit's position request for the permission design is open (WebKit/standards-positions#520). Whether global SSM groups count as local is WICG/local-network-access#6.
+- **Local Network Access** (WICG). The proposal uses an abstract local-network capability for paths
+  that need access to the local link. A user agent maps that capability to its platform permission
+  model. The exact permission name and UI are not part of this proposal.
 - **draft-ramadan-mboned-mcast-manifest-01**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -01, so a WICG specification cannot yet cite that section normatively.
 
 RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.

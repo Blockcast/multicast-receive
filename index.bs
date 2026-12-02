@@ -2,8 +2,9 @@
 Title: Multicast Receive for the Open Web
 Shortname: multicast-receive
 Level: none
-Status: UD
-Org: W3C
+Status: w3c/CG-DRAFT
+Repository: Blockcast/multicast-receive
+URL: https://blockcast.github.io/multicast-receive/
 ED: https://github.com/Blockcast/multicast-receive
 Editor: Omar Ramadan, Blockcast https://www.blockcast.net, omar@blockcast.net
 Editor: Jake Holland, Akamai https://www.akamai.com
@@ -21,8 +22,7 @@ Agreement (CLA)</a>.
 </p>
 
 <div boilerplate=status>
-<p>Private editor's draft, proposed for WICG incubation; a WICG/proposals issue is not yet filed.
-It is not a WICG or W3C document.</p>
+<p>Public editor's draft, proposed for WICG incubation. It is not a WICG or W3C document.</p>
 </div>
 
 <h2 class=non-normative id=intro>Introduction</h2>

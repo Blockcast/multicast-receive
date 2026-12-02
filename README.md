@@ -1,6 +1,6 @@
 # Multicast Receive for the Open Web
 
-Status: private editor's draft, proposed for WICG incubation; a WICG/proposals issue is not yet filed.
+Status: public editor's draft, proposed for WICG incubation.
 
 Licence: the W3C Software and Document License for the documents, and the W3C CLA for
 contributions to the specification; see [LICENSE.md](LICENSE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -47,10 +47,8 @@ bikeshed spec index.bs
 
 This writes index.html, which git ignores.
 
-## If the proposal moves to the WICG
+## Rendered draft
 
-The proposal is for WICG incubation; a WICG/proposals issue is not yet filed. This repository
-follows the layout of WICG proposal repositories such as WICG/local-network-access, without three
-of their files: .pr-preview.json, .github/workflows/auto-publish.yml and .github/dependabot.yml. A
-WICG repository would have them, and its index.bs would take the WICG Status, Repository and URL
-metadata. LICENSE.md, CONTRIBUTING.md and w3c.json already use the WICG terms.
+The Bikeshed source is published automatically from `main` with the W3C `spec-prod` workflow.
+The rendered draft is available at
+[blockcast.github.io/multicast-receive](https://blockcast.github.io/multicast-receive/).

@@ -35,6 +35,13 @@ shared `(S,G)` membership, its visibility to the access network or relay, or its
 The active-membership indicator is therefore an additional browser-owned surface, not a replacement
 for the HTTPS indicator.
 
+A multicast grant MUST NOT suppress, repurpose, or be presented as the ordinary HTTPS secure-context
+indicator. The lock or other secure-transport treatment continues to describe the authenticated
+HTTPS connection, while the multicast permission and active-membership state use separate
+browser-owned UI. A site that needs the root-level domain's secure-context treatment to retain an
+unambiguous meaning should place multicast-authorized content on a dedicated origin or subdomain,
+and keep surfaces that rely on that meaning on an origin that does not request multicast.
+
 ### Capability scope
 
 The TAG review of Direct Sockets asked for higher-level APIs that express real user needs instead of

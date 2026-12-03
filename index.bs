@@ -237,6 +237,14 @@ summarize security and privacy. design-notes.md covers them in these sections:
 Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.
 
+<h2 class=non-normative id=acknowledgements>Acknowledgements</h2>
+
+<em>This section is non-normative.</em>
+
+The proposal acknowledges Jake Holland and Akamai's earlier Multicast Receive API,
+which provided important prior art for a receive-only, source-specific multicast API
+and its origin-based consent model.
+
 <pre class=biblio>
 {
   "MCAST-MANIFEST": {

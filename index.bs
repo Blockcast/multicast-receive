@@ -7,7 +7,6 @@ Repository: Blockcast/multicast-receive
 URL: https://blockcast.github.io/multicast-receive/
 ED: https://github.com/Blockcast/multicast-receive
 Editor: Omar Ramadan, Blockcast https://www.blockcast.net, omar@blockcast.net
-Editor: Jake Holland, Akamai https://www.akamai.com
 Abstract: A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages.
 Markup Shorthands: markdown yes
 Boilerplate: logo no, conformance no

@@ -196,6 +196,9 @@ materially changed. A temporary grant MUST expire when its defined profile or br
 ends. The ordinary secure-transport indicator remains the indicator for HTTPS; the active-membership
 indicator is an additional browser-owned indicator because an HTTPS lock does not describe a shared
 multicast join or its network-observable side effects.
+The user agent MUST NOT suppress or repurpose the ordinary HTTPS secure-context indicator for a
+multicast grant. Sites that need an unambiguous secure-context treatment may use a dedicated origin
+or subdomain for multicast-authorized content.
 
 The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt is denied. Existing grants are not copied into such a profile.
 

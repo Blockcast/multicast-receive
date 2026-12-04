@@ -65,6 +65,7 @@ The end-user need: receive a live one-to-many stream in a page the user simply n
 - Payload confidentiality. A stream delivered identically to every receiver has no per-receiver secret; an application that needs confidentiality encrypts at the application layer with keys fetched over HTTPS.
 - Loopback and link-local groups and sources.
 - Shared and service workers.
+- A tuner API. A page cannot scan, tune, list services or name a frequency, and a broadcast whose sender has published no consent for the page's origin stays unreadable.
 - A general "sockets for the web" argument.
 
 ## User research
@@ -159,6 +160,12 @@ On a managed device whose trust store holds an enterprise root, an HTTPS control
 
 Games and conferencing services that already distribute state or media over multicast inside an ISP or enterprise network deliver the downstream fan-out to browsers without a unicast copy per client. The page keeps WebRTC or WebTransport for its upstream and control traffic.
 
+### The same channel over the air
+
+A broadcaster that sends a channel by multicast can also put it in an ATSC 3.0 or 5G Broadcast emission that carries it unchanged, on the same (S, G) and port (draft-ramadan-mboned-mcast-manifest-01 §4). The page is the same, and consent is still fetched over HTTPS from S. Scans of ATSC 3.0 emissions in Las Vegas, an unpublished field observation, found private addresses. ATSC A/331 §6.1 allows a destination in a local-scope range, and a flow in that range is no channel of this API.
+
+Without the page driving a tuner, a broadcast could reach the user agent in three ways, none of them specified: a gateway on the home network, whose multicast the ordinary native join receives; a network interface that a phone's modem presents; or the receiver stack of a television or set-top box, read by the maker's own browser. In none does the page supply anything about the broadcast: an ATSC 3.0 emission's own signalling says which flows it carries (ATSC A/330 §7.1.1; A/331 §6.3). No browser has a broadcast path for this API. Of the ATSC 3.0 tuners read for this proposal, only the developer editions and commercial models of one family of network tuners document a mode that forwards an emission's multicast packets to the LAN, and nothing read says that the addresses are kept or that a join starts it (design-notes.md, [Broadcast receivers: the same channel over the air](design-notes.md#broadcast-receivers-the-same-channel-over-the-air)).
+
 ## Alternatives considered
 
 ### Stay IWA-only
@@ -191,6 +198,11 @@ Works everywhere but sends one copy per viewer. Not rejected: it is the fallback
 
 - Cons: extensions have no UDP socket API. A native application is per platform, reaches only users who install it, and cannot hand datagrams to a page.
 - Reason for rejection: reach. Only a web platform API delivers a stream to a page the user navigates to.
+
+### A tuner API for pages, or a tuner driven over WebUSB
+
+- Cons: the W3C TV Control API exposed television sources, scanning and television channels to pages. W3C closed its group in 2017 when a review found "no intention among respondents to build products based on the API at this time". A page can already drive a USB tuner over WebUSB as an application, as a page of ours does in Chrome, but WebUSB ships only in Chromium-based browsers, and a tuner that the page drives gets none of this API's guarantees.
+- Reason for rejection: neither is needed. A broadcast that carries the channel unchanged is one more way the channel reaches the device, and the sender's consent document says which origins may receive it. See design-notes.md, [Broadcast receivers: the same channel over the air](design-notes.md#broadcast-receivers-the-same-channel-over-the-air).
 
 ### Page-verified integrity
 
@@ -227,6 +239,7 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 **Privacy.**
 
 - On the native path, a join is visible on the local link and to the ISP's access router. On the AMT path, the relay and observers of the relay leg see the receiver's IP address and (S, G) in cleartext. The sender learns IP address and origin from consent fetches, as any CORS fetch reveals them (draft-ramadan-mboned-mcast-manifest-01 §10.5).
+- Where a broadcast receiver delivers a channel, whether and when it arrives can show a granted page the device's location to within that broadcast's coverage.
 - Every new membership holds its first delivery for a random 1 to 3 s, which hides whether another page already receives the group. That timing attack was raised against the earlier design (GrumpyOldTroll/wicg-multicast-receiver-api#3).
 - A granted page can learn a few bits of network fingerprint: whether the network delivers native multicast, ECN marks, and arrival-time dispersion.
 - In private browsing, an open that would prompt is denied after a randomized delay, and no grant is stored. Grants are cleared with site data.
@@ -243,6 +256,7 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. A relay is found by anycast discovery, which reaches the nearest relay that advertises the RFC 7450 §7 addresses, or through an AMTRELAY record that DNSSEC validates; a sender whose reverse zone is unsigned, or a browser that cannot validate, gets no DNS-located relay, and the page falls back to unicast. A forged DNS answer is never used; a forged Relay Advertisement or a hostile anycast relay can carry or drop a stream, and no relay can inject into one.
 7. **Shared airtime.** On Wi-Fi a membership uses airtime that other devices share. The ceilings and the loss breaker bound this but do not remove it.
 8. **Implementer interest.** No engine has signalled support, and Chromium declined the earlier design in 2021.
+9. **Broadcast receivers.** A channel is on a broadcast only where an emission carries it on the channel's own addresses, and that is for the broadcast standards body and the broadcaster to arrange. A modem or tuner that presents a network interface inside the device is not reached by the native join by default: on Linux the join follows the routing table, and a host's reverse-path check can drop S's datagrams there. And reception through any broadcast receiver depends on where the device is, so delivery and its timing can show a granted page the device's location, which the prompt does not name.
 
 ## Stakeholder Feedback / Opposition
 
@@ -270,6 +284,10 @@ Thanks to the proposals and projects that shaped this one: Akamai's Multicast Re
 - draft-ietf-mboned-ambi-05, draft-ietf-mboned-dorms-08 and draft-ietf-mboned-multicast-security-02.
 - RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD), RFC 3168 and RFC 6040 (ECN), RFC 4035 (DNSSEC) and RFC 9119 (multicast over IEEE 802 wireless media).
 
+### Broadcast systems
+
+- ATSC (Advanced Television Systems Committee) A/330 and A/331 for ATSC 3.0; ETSI (European Telecommunications Standards Institute) TS 103 720 for 5G Broadcast.
+
 ### Web platform
 
 - W3C Secure Contexts, Permissions, Permissions Policy, Fetch and Streams.
@@ -277,6 +295,7 @@ Thanks to the proposals and projects that shaped this one: Akamai's Multicast Re
 - Direct Sockets: https://github.com/WICG/direct-sockets
 - Isolated Contexts: https://github.com/WICG/isolated-web-apps/blob/main/isolated-contexts.bs
 - Akamai Multicast Receive API: https://github.com/GrumpyOldTroll/wicg-multicast-receiver-api
+- W3C TV Control API: https://www.w3.org/TR/tvcontrol-api/ ; WebUSB: https://wicg.github.io/webusb/
 
 ### Positions and reviews
 

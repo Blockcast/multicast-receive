@@ -38,6 +38,9 @@ a generic report for raw multicast.
     settings or to the WebRTC IP-handling preference or policy ruled out its relay;
   - whether the operating system reports the link as metered and, from an `"oversubscribed"` close
     when the link turns metered, a hint of when it did;
+  - where a broadcast receiver delivers a channel, the device's location to within that
+    broadcast's coverage, from whether and when the channel arrives
+    ([Broadcast receivers: the same channel over the air]);
   - near the shared budgets, whether other sites or grants are receiving;
   - from `ecn`, whether a queue on the path was congested; from `receiveTime`, for a page whose own
     sender emits back-to-back trains, the capacity of the narrowest link between S and the user;
@@ -115,6 +118,10 @@ access router learns each household's subscriptions. On the AMT path the relay l
 receiver's IP address and `(S, G)` ([Privacy considerations]). All of these are gated behind the
 user permission ([What TLS provides and what this profile provides]).
 
+Where a broadcast receiver delivers a channel, whether and when it arrives also shows the page
+the device's location to within that broadcast's coverage, behind the same permission
+([Broadcast receivers: the same channel over the air]).
+
 ## 2.4. How do the features in your specification deal with sensitive information?
 
 Not addressed in the design record yet.
@@ -166,6 +173,9 @@ Yes, all behind the permission ([Privacy considerations]):
   agent can validate the sender's DNSSEC chain, and whether a proxy applies to the relay or the
   WebRTC IP-handling policy rules out non-proxied UDP.
 - Whether the operating system reports the link as metered.
+- Where a broadcast receiver delivers a channel, the device's location: that it is in the coverage
+  of a broadcast that carries the channel
+  ([Broadcast receivers: the same channel over the air]).
 - Whether other sites in the profile, or other grants on the device, are receiving: through the
   shared per-network-context memory budget, the service-wide CPU budgets and the single receive
   thread.
@@ -235,6 +245,10 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 - Other devices on the user's network: on Wi-Fi a membership takes airtime that every station on
   the access point shares, and a switch that does not snoop IGMP or MLD floods the stream to every
   port ([Consent model] step 1; [Security considerations], "Amplification and resource abuse" row).
+- A gateway on the home network that turns a broadcast back into the sender's IP multicast: the
+  user agent receives from it by the native join of `(S, G)` that it makes on any network. The
+  page names no broadcast or frequency and reads only what the sender has signed and published for
+  its origin ([Non-goals], [Broadcast receivers: the same channel over the air]).
 - AMT relays must be global unicast on port 2268 and come from anycast discovery, from a
   DNSSEC-validated record, or from the Relay Advertisement that answers either. A signed but
   malicious or misconfigured reverse zone, a network that answers the anycast address, or an
@@ -371,6 +385,7 @@ Not addressed in the design record yet.
 
 [AMT gateway: networks without native SSM]: design-notes.md#amt-gateway-networks-without-native-ssm
 [Bind semantics]: design-notes.md#bind-semantics
+[Broadcast receivers: the same channel over the air]: design-notes.md#broadcast-receivers-the-same-channel-over-the-air
 [Consent UX and adaptive path selection]: design-notes.md#consent-ux-and-adaptive-path-selection
 [Consent model]: design-notes.md#consent-model
 [Errors and timing]: design-notes.md#errors-and-timing

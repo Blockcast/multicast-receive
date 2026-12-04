@@ -23,7 +23,9 @@ Purposes: one-to-many live delivery to a web page that a user navigates to
 packet-dispersion rate estimation across the authentication hold. `ecn` gives a page a
 congestion signal: it treats a CE-marked datagram as a lost one when it picks a rendition, and can
 summarise marks to its own server. On a QUIC multicast channel the user agent's QUIC stack, never
-the page, reports ECN counts ([Proposed API]).
+the page, reports cumulative ECN counts in `MC_ACK`/`MC_ACK_ECN` frames on the authenticated
+unicast control connection ([Proposed API]). This is QUIC profile traffic, not a page callback or
+a generic report for raw multicast.
 
 - New to the page, all behind the permission ([Privacy considerations]):
   - whether the network has inter-domain multicast reach and, with the AMT gateway on, whether it

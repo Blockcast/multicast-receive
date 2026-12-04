@@ -177,8 +177,13 @@ relay when a same-family relay is available.
 
 The user agent MUST expose the received ECN codepoint after AMT decapsulation and MUST NOT require
 a page or sender to support QUIC acknowledgement frames. The API does not mandate a sender-feedback
-protocol. A page may react to <code>ce</code> as an application signal, while a sender may use a
-separate protocol-specific feedback channel.
+protocol for a raw <code>MulticastReceiver</code> stream. When a user agent also implements the
+QUIC multicast profile, that profile defines its sender feedback: the user agent counts ECN
+codepoints on authenticated multicast packets and sends cumulative counts in the profile's
+<code>MC_ACK</code>/<code>MC_ACK_ECN</code> frames on the channel's authenticated unicast control
+connection. Those frames are profile traffic, not a page callback or a generic report to an
+arbitrary sender. A page may react to <code>ce</code> as an application signal, while a non-QUIC
+sender may use a separate protocol-specific feedback channel.
 
 <code>maxBitrate</code> is an unsigned bits-per-second admission ceiling signed by the sender's
 consent document. Missing, zero, conflicting, stale, or unsigned values MUST cause the channel to
@@ -206,7 +211,7 @@ While a membership is active, desktop and mobile user agents show a browser-owne
 
 <h2 id=congestion-and-fallback>Congestion feedback and AMT fallback</h2>
 
-The user agent reads the ECN field of every datagram, on the native path and through an AMT tunnel ([[RFC6040]], section 4.2), and delivers it to the page with the datagram. A CE mark is a rate signal. A page that offers several renditions treats a CE-marked datagram as it treats a lost one and moves to a lower rendition, the receiver-driven reaction that [[RFC3168]] (section 6) and [[RFC8085]] (section 4.1) describe for a sender that offers several groups. A sender sums what its receivers report and adjusts what it sends: on a QUIC multicast channel from the ECN counts that the channel's acknowledgement frames already carry (draft-jholland-quic-multicast-09, section 10.6), and otherwise from what the page reports to its own server. Beyond those frames the user agent sends no report to a sender.
+The user agent reads the ECN field of every datagram, on the native path and through an AMT tunnel ([[RFC6040]], section 4.2), and delivers it to the page with the datagram. A CE mark is a rate signal. A page that offers several renditions treats a CE-marked datagram as it treats a lost one and moves to a lower rendition, the receiver-driven reaction that [[RFC3168]] (section 6) and [[RFC8085]] (section 4.1) describe for a sender that offers several groups. On a QUIC multicast channel, the QUIC profile counts the codepoints on authenticated packets and sends cumulative counts in its <code>MC_ACK</code>/<code>MC_ACK_ECN</code> frames over the channel's authenticated unicast control connection (draft-jholland-quic-multicast-09, section 10.6). A non-QUIC sender instead receives whatever summary the page reports to its own server. The user agent sends no generic report to a sender and no per-datagram notification.
 
 A user agent treats <code>maxBitrate</code> as an admission ceiling, not an expected receive rate, and never judges a path against it. It judges the native path only by authenticated datagrams, against what the sender's signed manifests account for. Before the first authenticated datagram, two seconds of silence can start an AMT attempt; the user agent then leaves the native group when it joins through the relay, so the two paths do not run together at a join. After authenticated data has arrived, silence alone never changes the path. This document also proposes a move on loss, which the prototype does not make yet: sustained loss on the native path, which is how poor group-addressed delivery on Wi-Fi appears ([[RFC9119]], section 3.1.1), starts an AMT attempt after a random delay ([[RFC8777]], section 3.3.4.2) while the native join is kept; the membership moves when the tunnel delivers its first authenticated datagram, and stays native if no relay answers. The threshold is below the one at which the user agent closes a membership for loss, and a path change restarts the count toward that close, so the close for loss applies to whichever path is in use. A CE mark never starts a path change. If neither path delivers, the page sees silence or a close reason and can use its unicast fallback.
 

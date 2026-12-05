@@ -2,10 +2,9 @@
 
 A native, receive-only, source-specific multicast API for ordinary HTTPS pages.
 
-## Authors:
+## Author:
 
 - Omar Ramadan (Blockcast)
-- Jake Holland (Akamai)
 
 ## Participate
 

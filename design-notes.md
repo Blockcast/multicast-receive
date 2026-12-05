@@ -2,7 +2,7 @@
 
 A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages. Not a socket: a page cannot send or choose a port the sender did not publish, and the only unicast request it causes to a host it names is the consent fetch to the source.
 
-**Authors:** Omar Ramadan (kkroo), Blockcast; Jake Holland, Akamai
+**Author:** Omar Ramadan (kkroo), Blockcast
 **Status:** Explainer draft, proposed for WICG incubation (a WICG/proposals issue is not yet filed). Repository: https://github.com/Blockcast/multicast-receive
 **Participate:** issues in this repository (https://github.com/Blockcast/multicast-receive/issues)
 

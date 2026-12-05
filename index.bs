@@ -2,7 +2,7 @@
 Title: Multicast Receive for the Open Web
 Shortname: multicast-receive
 Level: none
-Status: w3c/CG-DRAFT
+Status: w3c/UD
 Repository: Blockcast/multicast-receive
 URL: https://blockcast.github.io/multicast-receive/
 ED: https://github.com/Blockcast/multicast-receive

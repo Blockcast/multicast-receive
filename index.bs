@@ -90,7 +90,7 @@ dictionary MulticastReceiverOptions {
 
 dictionary MulticastDatagram {
   Uint8Array data;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
-  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-01 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-02 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
   unsigned long epoch;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
   DOMHighResTimeStamp receiveTime;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
   MulticastEcn ecn;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value
@@ -129,8 +129,12 @@ memberships.</li>
 <li>After permission succeeds, the user agent MUST fetch the sender consent resource over HTTPS and
 apply ordinary secure-context, CSP, CORS, and mixed-content checks. The response MUST authorize the
 requesting origin and the exact source, group, and port. A failed fetch, invalid certificate,
-failed authorization, malformed consent document, or missing channel MUST reject
-<code>opened</code> with <code>NetworkError</code> without exposing the response body to script.</li>
+failed authorization, or malformed consent document MUST reject <code>opened</code> with
+<code>NetworkError</code> without exposing the response body to script. A document that passed
+every check and names the origin, but lists no channel matching the exact source, group and port
+(or whose only matching channel has an unusable key set), MUST reject <code>opened</code> with
+<code>NotAllowedError</code>: the sender has named the origin, so the answer reveals nothing about
+a responder that did not consent.</li>
 <li>The user agent MUST authenticate datagrams before delivering them to script. It MUST reject
 malformed manifests, unknown keys, invalid signatures, replayed sequence or epoch values, and
 unauthorized manifest rollovers. Authentication failure MUST cause a gap or a
@@ -152,8 +156,8 @@ errors.</li>
 </ol>
 
 The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
-this draft. A user agent MUST verify the canonical signed bytes, key identity, manifest expiry,
-epoch and sequence-window rules, and authorized channel tuple defined by the referenced profile.
+this draft. A user agent MUST verify the canonical signed bytes, key identity, the freshness
+window on each record's <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by [[MCAST-MANIFEST]] (the receiver rules and the browser profile).
 Changing any of those rules requires a new integrity-scheme identifier. A user agent MUST fail
 closed when the profile is unavailable or its version is not understood.
 
@@ -254,27 +258,27 @@ and its origin-based consent model.
 {
   "MCAST-MANIFEST": {
     "authors": ["O. Ramadan"],
-    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-01",
+    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02",
     "title": "Signed Digest Manifests for Multicast Datagram Authentication",
-    "status": "Internet-Draft draft-ramadan-mboned-mcast-manifest-01",
+    "status": "Internet-Draft draft-ramadan-mboned-mcast-manifest-02",
     "publisher": "IETF",
-    "date": "2 November 2026"
+    "date": "21 November 2026"
   },
   "MOQ-MULTICAST": {
     "authors": ["O. Ramadan"],
-    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-02",
+    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-03",
     "title": "Multicast Delivery and Endpoint Discovery for Media over QUIC",
-    "status": "Internet-Draft draft-ramadan-moq-multicast-02",
+    "status": "Internet-Draft draft-ramadan-moq-multicast-03",
     "publisher": "IETF",
-    "date": "2 November 2026"
+    "date": "21 November 2026"
   },
   "MOQ-FEC-CORE": {
     "authors": ["O. Ramadan", "M. E. Fiuczynski"],
-    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-00",
+    "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-01",
     "title": "Forward Error Correction for Media over QUIC: Core Mechanism",
-    "status": "Internet-Draft draft-ramadan-moq-fec-core-00",
+    "status": "Internet-Draft draft-ramadan-moq-fec-core-01",
     "publisher": "IETF",
-    "date": "2 November 2026"
+    "date": "21 November 2026"
   }
 }
 </pre>

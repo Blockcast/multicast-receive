@@ -8,7 +8,7 @@
   <meta content="Bikeshed version e0b165ae4, updated Mon Nov 2 15:16:49 2026 -0800" name="generator">
   <link href="https://github.com/Blockcast/multicast-receive" rel="canonical">
   <link href="https://www.w3.org/2008/site/images/favicon.ico" rel="icon">
-  <meta content="e344c0f32efb1a2d75f6560b70eb8acb3bff107e" name="revision">
+  <meta content="d37d65c65ad6c877d4c63cf1d752369dfe88af72" name="revision">
   <meta content="dark light" name="color-scheme">
   <link href="https://www.w3.org/StyleSheets/TR/2021/dark.css" media="(prefers-color-scheme: dark)" rel="stylesheet" type="text/css">
 <style>/* Boilerplate: style-autolinks */
@@ -734,7 +734,7 @@ c-[il] { color: #000000 } /* Literal.Number.Integer.Long */
   <div class="head">
    <h1 class="no-ref p-name" id="title">Multicast Receive for the Open Web</h1>
    <p id="w3c-state"><a href="https://www.w3.org/standards/types/#UD">Unofficial Proposal Draft</a>,
-    <time class="dt-updated" datetime="2026-12-05">5 December 2026</time></p>
+    <time class="dt-updated" datetime="2026-12-08">8 December 2026</time></p>
    <details open>
     <summary>More details about this document</summary>
     <div data-fill-with="spec-metadata">
@@ -855,7 +855,7 @@ design record remains informative and records implementation history.</p>
 
 <c- b>dictionary</c-> <dfn class="dfn-paneled idl-code" data-dfn-type="dictionary" data-export id="dictdef-multicastdatagram"><code><c- g>MulticastDatagram</c-></code></dfn> {
   <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-Uint8Array" id="ref-for-idl-Uint8Array"><c- b>Uint8Array</c-></a> <dfn class="dfn-paneled idl-code" data-dfn-for="MulticastDatagram" data-dfn-type="dict-member" data-export data-type="Uint8Array" id="dom-multicastdatagram-data"><code><c- g>data</c-></code></dfn>;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
-  <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-unsigned-long-long" id="ref-for-idl-unsigned-long-long"><c- b>unsigned</c-> <c- b>long</c-> <c- b>long</c-></a> <dfn class="dfn-paneled idl-code" data-dfn-for="MulticastDatagram" data-dfn-type="dict-member" data-export data-lt="sequence" data-type="unsigned long long" id="dom-multicastdatagram-sequence"><code><c- g>_sequence</c-></code></dfn>;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-01 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-unsigned-long-long" id="ref-for-idl-unsigned-long-long"><c- b>unsigned</c-> <c- b>long</c-> <c- b>long</c-></a> <dfn class="dfn-paneled idl-code" data-dfn-for="MulticastDatagram" data-dfn-type="dict-member" data-export data-lt="sequence" data-type="unsigned long long" id="dom-multicastdatagram-sequence"><code><c- g>_sequence</c-></code></dfn>;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-02 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
   <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-unsigned-long" id="ref-for-idl-unsigned-long"><c- b>unsigned</c-> <c- b>long</c-></a> <dfn class="dfn-paneled idl-code" data-dfn-for="MulticastDatagram" data-dfn-type="dict-member" data-export data-type="unsigned long" id="dom-multicastdatagram-epoch"><code><c- g>epoch</c-></code></dfn>;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
   <a data-link-type="idl-name" href="https://w3c.github.io/hr-time/#typedefdef-domhighrestimestamp" id="ref-for-typedefdef-domhighrestimestamp"><c- n>DOMHighResTimeStamp</c-></a> <dfn class="dfn-paneled idl-code" data-dfn-for="MulticastDatagram" data-dfn-type="dict-member" data-export data-type="DOMHighResTimeStamp" id="dom-multicastdatagram-receivetime"><code><c- g>receiveTime</c-></code></dfn>;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
   <a data-link-type="idl-name" href="#enumdef-multicastecn" id="ref-for-enumdef-multicastecn"><c- n>MulticastEcn</c-></a> <dfn class="dfn-paneled idl-code" data-dfn-for="MulticastDatagram" data-dfn-type="dict-member" data-export data-type="MulticastEcn" id="dom-multicastdatagram-ecn"><code><c- g>ecn</c-></code></dfn>;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value
@@ -891,8 +891,12 @@ memberships.
     <li>After permission succeeds, the user agent MUST fetch the sender consent resource over HTTPS and
 apply ordinary secure-context, CSP, CORS, and mixed-content checks. The response MUST authorize the
 requesting origin and the exact source, group, and port. A failed fetch, invalid certificate,
-failed authorization, malformed consent document, or missing channel MUST reject
-<code>opened</code> with <code>NetworkError</code> without exposing the response body to script.
+failed authorization, or malformed consent document MUST reject <code>opened</code> with
+<code>NetworkError</code> without exposing the response body to script. A document that passed
+every check and names the origin, but lists no channel matching the exact source, group and port
+(or whose only matching channel has an unusable key set), MUST reject <code>opened</code> with
+<code>NotAllowedError</code>: the sender has named the origin, so the answer reveals nothing about
+a responder that did not consent.
     <li>The user agent MUST authenticate datagrams before delivering them to script. It MUST reject
 malformed manifests, unknown keys, invalid signatures, replayed sequence or epoch values, and
 unauthorized manifest rollovers. Authentication failure MUST cause a gap or a
@@ -913,8 +917,8 @@ stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 errors.
    </ol>
    <p>The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
-this draft. A user agent MUST verify the canonical signed bytes, key identity, manifest expiry,
-epoch and sequence-window rules, and authorized channel tuple defined by the referenced profile.
+this draft. A user agent MUST verify the canonical signed bytes, key identity, the freshness
+window on each record’s <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by <a data-link-type="biblio" href="#biblio-mcast-manifest" title="Signed Digest Manifests for Multicast Datagram Authentication">[MCAST-MANIFEST]</a> (the receiver rules and the browser profile).
 Changing any of those rules requires a new integrity-scheme identifier. A user agent MUST fail
 closed when the profile is unavailable or its version is not understood.</p>
    <h3 class="heading settled" data-level="2.2" id="platform-conformance"><span class="secno">2.2. </span><span class="content">Platform and implementation conformance</span><a class="self-link" href="#platform-conformance"></a></h3>
@@ -1076,11 +1080,11 @@ and its origin-based consent model.</p>
   <h3 class="heading no-num no-ref settled" id="informative"><span class="content">Non-Normative References</span><a class="self-link" href="#informative"></a></h3>
   <dl>
    <dt id="biblio-mcast-manifest">[MCAST-MANIFEST]
-   <dd>O. Ramadan. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-01"><cite>Signed Digest Manifests for Multicast Datagram Authentication</cite></a>. 2 November 2026. Internet-Draft draft-ramadan-mboned-mcast-manifest-01. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-01">https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-01</a>
+   <dd>O. Ramadan. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02"><cite>Signed Digest Manifests for Multicast Datagram Authentication</cite></a>. 21 November 2026. Internet-Draft draft-ramadan-mboned-mcast-manifest-02. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02">https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02</a>
    <dt id="biblio-moq-fec-core">[MOQ-FEC-CORE]
-   <dd>O. Ramadan; M. E. Fiuczynski. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-00"><cite>Forward Error Correction for Media over QUIC: Core Mechanism</cite></a>. 2 November 2026. Internet-Draft draft-ramadan-moq-fec-core-00. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-00">https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-00</a>
+   <dd>O. Ramadan; M. E. Fiuczynski. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-01"><cite>Forward Error Correction for Media over QUIC: Core Mechanism</cite></a>. 21 November 2026. Internet-Draft draft-ramadan-moq-fec-core-01. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-01">https://datatracker.ietf.org/doc/html/draft-ramadan-moq-fec-core-01</a>
    <dt id="biblio-moq-multicast">[MOQ-MULTICAST]
-   <dd>O. Ramadan. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-02"><cite>Multicast Delivery and Endpoint Discovery for Media over QUIC</cite></a>. 2 November 2026. Internet-Draft draft-ramadan-moq-multicast-02. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-02">https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-02</a>
+   <dd>O. Ramadan. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-03"><cite>Multicast Delivery and Endpoint Discovery for Media over QUIC</cite></a>. 21 November 2026. Internet-Draft draft-ramadan-moq-multicast-03. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-03">https://datatracker.ietf.org/doc/html/draft-ramadan-moq-multicast-03</a>
    <dt id="biblio-rfc3168">[RFC3168]
    <dd>K. Ramakrishnan; S. Floyd; D. Black. <a href="https://www.rfc-editor.org/info/rfc3168/"><cite>The Addition of Explicit Congestion Notification (ECN) to IP</cite></a>. September 2001. Proposed Standard. URL: <a href="https://www.rfc-editor.org/info/rfc3168/">https://www.rfc-editor.org/info/rfc3168/</a>
    <dt id="biblio-rfc4035">[RFC4035]
@@ -1133,7 +1137,7 @@ and its origin-based consent model.</p>
 
 <c- b>dictionary</c-> <a href="#dictdef-multicastdatagram"><code><c- g>MulticastDatagram</c-></code></a> {
   <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-Uint8Array"><c- b>Uint8Array</c-></a> <a data-type="Uint8Array" href="#dom-multicastdatagram-data"><code><c- g>data</c-></code></a>;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
-  <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-unsigned-long-long"><c- b>unsigned</c-> <c- b>long</c-> <c- b>long</c-></a> <a data-type="unsigned long long" href="#dom-multicastdatagram-sequence"><code><c- g>_sequence</c-></code></a>;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-01 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-unsigned-long-long"><c- b>unsigned</c-> <c- b>long</c-> <c- b>long</c-></a> <a data-type="unsigned long long" href="#dom-multicastdatagram-sequence"><code><c- g>_sequence</c-></code></a>;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-02 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
   <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-unsigned-long"><c- b>unsigned</c-> <c- b>long</c-></a> <a data-type="unsigned long" href="#dom-multicastdatagram-epoch"><code><c- g>epoch</c-></code></a>;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
   <a data-link-type="idl-name" href="https://w3c.github.io/hr-time/#typedefdef-domhighrestimestamp"><c- n>DOMHighResTimeStamp</c-></a> <a data-type="DOMHighResTimeStamp" href="#dom-multicastdatagram-receivetime"><code><c- g>receiveTime</c-></code></a>;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
   <a data-link-type="idl-name" href="#enumdef-multicastecn"><c- n>MulticastEcn</c-></a> <a data-type="MulticastEcn" href="#dom-multicastdatagram-ecn"><code><c- g>ecn</c-></code></a>;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value

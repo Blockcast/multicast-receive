@@ -36,9 +36,9 @@ describe are defined in the IETF drafts below, and those drafts govern.
 
 As the explainer's References name them:
 
-- draft-ramadan-mboned-mcast-manifest-01 (normative home: wire formats, consent document, well-known URI)
-- draft-ramadan-moq-multicast-02 (section 5.1, ECN; section 7.2, the MoQ profile)
-- draft-ramadan-moq-fec-core-00, -fec-multicast-00, -fec-block-codes-00 and -fec-catalog-00
+- draft-ramadan-mboned-mcast-manifest-02 (normative home: wire formats, consent document, well-known URI)
+- draft-ramadan-moq-multicast-03 (section 5.1, ECN; section 7.2, the MoQ profile)
+- draft-ramadan-moq-fec-core-01, -fec-multicast-01, -fec-block-codes-01 and -fec-catalog-01
 - draft-ietf-mboned-multicast-security-02 (2026-10-26)
 - draft-ietf-mboned-dorms-08
 - draft-ietf-mboned-ambi-05

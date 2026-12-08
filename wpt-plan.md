@@ -19,8 +19,24 @@ authenticated receive service so that no test depends on public multicast routin
 
 - Consent fetches enforce HTTPS, ordinary CSP/CORS/mixed-content checks, exact origin and channel
   authorization, and the specified failure timing.
-- Invalid signatures, unknown keys, replay, malformed manifests, expired authorization, and
+- Invalid signatures, unknown keys, replay, malformed manifests, stale `sent` values, and
   unauthorized rollovers deliver no datagram and produce the defined error or close reason.
+- Negative authorization cases. A consent document that passes TLS, CORS and parsing and names the
+  origin, but lists no channel for the opened (source, group, port), lists the channel only with an
+  unusable key set (no key, more than four, a repeated `kid` or `firstEpoch`, a `publicKey` that is not
+  32 octets), or whose `Access-Control-Allow-Origin` is `*` or `null`, rejects `opened` with
+  `NotAllowedError` for the first two and `NetworkError` (no earlier than the 2 s floor) for the last;
+  no datagram is delivered. A failed fetch, a certificate without an `iPAddress` SAN for S, a
+  redirect, and a malformed document reject with `NetworkError`, never `NotAllowedError`.
+- Negative authentication cases derived from the worked inputs in [draft-ramadan-mboned-mcast-manifest Appendix A](https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02#appendix-A): a flipped signature bit, a signature by another key, a record signed for another port, an
+  unknown `kid`, an `epoch` below `minEpoch`, a `sent` outside the freshness window (behind by more than
+  7 s + `maxAuthDelayMs`, or ahead by more than 6 s), a `count` that does not match the length, an
+  unknown `hash_alg`, a `ctx` that differs, a repeated `(kid, epoch, mseq)`, and a data datagram whose
+  digest no verified record lists. Each delivers nothing to the stream and is counted by the
+  user agent; none closes the receiver except through a breaker the specification defines, and a
+  shed datagram is a gap.
+- A membership whose records stop, or whose records carry only a stale `sent`, delivers no datagram
+  once the freshness window passes.
 - `opened`, `closed`, `close()`, stream cancellation, navigation, back-forward cache eviction, and
   document or worker termination follow the specified ordering and idempotence rules.
 

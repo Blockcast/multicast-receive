@@ -83,13 +83,13 @@ local-network capability required by the selected path. A user agent may combine
 one prompt or present separate prompts, but the result is origin-scoped, profile-scoped, revocable,
 accessible browser UI. A dedicated worker can use an existing grant but never creates a persistent
 grant by itself.
-3. **Sender consent.** The user agent fetches `https://<S>/.well-known/multicast-receive` as a CORS fetch with the page as client, so CSP, mixed-content rules and Local Network Access apply as they do to `fetch()`. The response must name the page's origin, and a wildcard is not consent. The certificate must be issued for S's IP address, so consent involves no DNS. The document lists S's channels, their declared bitrates and signing keys; draft-ramadan-mboned-mcast-manifest-01 defines its format (§8.2), fetching and caching (§8.3) and the well-known URI (§11.1).
-4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-01 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
-5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-01 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-02 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
+3. **Sender consent.** The user agent fetches `https://<S>/.well-known/multicast-receive` as a CORS fetch with the page as client, so CSP, mixed-content rules and Local Network Access apply as they do to `fetch()`. The response must name the page's origin, and a wildcard is not consent. The certificate must be issued for S's IP address, so consent involves no DNS. The document lists S's channels, their declared bitrates and signing keys; draft-ramadan-mboned-mcast-manifest-02 defines its format (§8.2), fetching and caching (§8.3) and the well-known URI (§11.1).
+4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-02 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
+5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-02 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-03 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
 6. **Delivery.** `opened` resolves with the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
-7. **Limits.** Caps on memberships per document and per site, a join budget, bitrate ceilings and two circuit breakers bound what a grant can cost. The ceilings and breakers are the browser profile in draft-ramadan-mboned-mcast-manifest-01 §8.4. A tripped breaker closes the membership with `"oversubscribed"`.
+7. **Limits.** Caps on memberships per document and per site, a join budget, bitrate ceilings and two circuit breakers bound what a grant can cost. The ceilings and breakers are the browser profile in draft-ramadan-mboned-mcast-manifest-02 §8.4. A tripped breaker closes the membership with `"oversubscribed"`.
 
-The payload is the sender's UDP payload, unchanged, and the page brings its own decoder: RTP, ROUTE, NORM, MMT, or Media over QUIC objects protected by forward error correction (draft-ramadan-moq-fec-core-00 and draft-ramadan-moq-fec-multicast-00). `ecn` gives such a page a congestion signal without a generic return channel: draft-ramadan-moq-multicast-02 §5.1 says how a receiver treats a CE mark. For QUIC multicast, the user agent counts ECN codepoints on authenticated packets and sends cumulative counts in the profile's `MC_ACK`/`MC_ACK_ECN` frame over the authenticated unicast control connection (draft-jholland-quic-multicast-09 §10.6); this is profile traffic, not a page callback. A non-QUIC page may summarize marks to its own server.
+The payload is the sender's UDP payload, unchanged, and the page brings its own decoder: RTP, ROUTE, NORM, MMT, or Media over QUIC objects protected by forward error correction (draft-ramadan-moq-fec-core-01 and draft-ramadan-moq-fec-multicast-01). `ecn` gives such a page a congestion signal without a generic return channel: draft-ramadan-moq-multicast-03 §5.1 says how a receiver treats a CE mark. For QUIC multicast, the user agent counts ECN codepoints on authenticated packets and sends cumulative counts in the profile's `MC_ACK`/`MC_ACK_ECN` frame over the authenticated unicast control connection (draft-jholland-quic-multicast-09 §10.6); this is profile traffic, not a page callback. A non-QUIC page may summarize marks to its own server.
 
 ### Example
 
@@ -141,7 +141,7 @@ liveButton.addEventListener('click', startLive);
 - **Local Network Access** (WICG). The proposal uses an abstract local-network capability for paths
   that need access to the local link. A user agent maps that capability to its platform permission
   model. The exact permission name and UI are not part of this proposal.
-- **draft-ramadan-mboned-mcast-manifest-01**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -01, so a WICG specification cannot yet cite that section normatively.
+- **draft-ramadan-mboned-mcast-manifest-02**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -01, so a WICG specification cannot yet cite that section normatively.
 
 RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.
 
@@ -149,7 +149,7 @@ RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.
 
 ### Live delivery from a CDN or broadcaster
 
-A sports site serves its player over HTTPS. When the viewer presses play, the page opens a `MulticastReceiver` for the broadcaster's channel and keeps its unicast stream ready. If the network delivers SSM or an AMT relay answers on it, or the sender publishes relays in a signed reverse zone that the browser can validate, the stream arrives by multicast; otherwise the page stays on unicast. The broadcaster serves the consent document from its source address and signs its flow (draft-ramadan-mboned-mcast-manifest-01 §6).
+A sports site serves its player over HTTPS. When the viewer presses play, the page opens a `MulticastReceiver` for the broadcaster's channel and keeps its unicast stream ready. If the network delivers SSM or an AMT relay answers on it, or the sender publishes relays in a signed reverse zone that the browser can validate, the stream arrives by multicast; otherwise the page stays on unicast. The broadcaster serves the consent document from its source address and signs its flow (draft-ramadan-mboned-mcast-manifest-02 §6).
 
 ### Devices on the local network
 
@@ -161,7 +161,7 @@ Games and conferencing services that already distribute state or media over mult
 
 ### The same channel over the air
 
-A broadcaster that sends a channel by multicast can also put it in an ATSC 3.0 or 5G Broadcast emission that carries it unchanged, on the same (S, G) and port (draft-ramadan-mboned-mcast-manifest-01 §4). The page is the same, and consent is still fetched over HTTPS from S. Scans of ATSC 3.0 emissions in Las Vegas, an unpublished field observation, found private addresses. ATSC A/331 §6.1 allows a destination in a local-scope range, and a flow in that range is no channel of this API.
+A broadcaster that sends a channel by multicast can also put it in an ATSC 3.0 or 5G Broadcast emission that carries it unchanged, on the same (S, G) and port (draft-ramadan-mboned-mcast-manifest-02 §4). The page is the same, and consent is still fetched over HTTPS from S. Scans of ATSC 3.0 emissions in Las Vegas, an unpublished field observation, found private addresses. ATSC A/331 §6.1 allows a destination in a local-scope range, and a flow in that range is no channel of this API.
 
 Without the page driving a tuner, a broadcast could reach the user agent in three ways, none of them specified: a gateway on the home network, whose multicast the ordinary native join receives; a network interface that a phone's modem presents; or the receiver stack of a television or set-top box, read by the maker's own browser. In none does the page supply anything about the broadcast: an ATSC 3.0 emission's own signalling says which flows it carries (ATSC A/330 §7.1.1; A/331 §6.3). No browser has a broadcast path for this API. Of the ATSC 3.0 tuners read for this proposal, only the developer editions and commercial models of one family of network tuners document a mode that forwards an emission's multicast packets to the LAN, and nothing read says that the addresses are kept or that a join starts it (design-notes.md, [Broadcast receivers: the same channel over the air](design-notes.md#broadcast-receivers-the-same-channel-over-the-air)).
 
@@ -237,13 +237,13 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 
 **Privacy.**
 
-- On the native path, a join is visible on the local link and to the ISP's access router. On the AMT path, the relay and observers of the relay leg see the receiver's IP address and (S, G) in cleartext. The sender learns IP address and origin from consent fetches, as any CORS fetch reveals them (draft-ramadan-mboned-mcast-manifest-01 §10.5).
+- On the native path, a join is visible on the local link and to the ISP's access router. On the AMT path, the relay and observers of the relay leg see the receiver's IP address and (S, G) in cleartext. The sender learns IP address and origin from consent fetches, as any CORS fetch reveals them (draft-ramadan-mboned-mcast-manifest-02 §10.5).
 - Where a broadcast receiver delivers a channel, whether and when it arrives can show a granted page the device's location to within that broadcast's coverage.
 - Every new membership holds its first delivery for a random 1 to 3 s, which hides whether another page already receives the group. That timing attack was raised against the earlier design (GrumpyOldTroll/wicg-multicast-receiver-api#3).
 - A granted page can learn a few bits of network fingerprint: whether the network delivers native multicast, ECN marks, and arrival-time dispersion.
 - In private browsing, an open that would prompt is denied after a randomized delay, and no grant is stored. Grants are cleared with site data.
 
-**Pointers.** In design-notes.md: [Security considerations](design-notes.md#security-considerations) (the threat table), [Privacy considerations](design-notes.md#privacy-considerations), [Consent model](design-notes.md#consent-model), [Untrusted input and the Rule of 2](design-notes.md#untrusted-input-and-the-rule-of-2) and [What TLS provides and what this profile provides](design-notes.md#what-tls-provides-and-what-this-profile-provides). Also [security-privacy-questionnaire.md](security-privacy-questionnaire.md) and draft-ramadan-mboned-mcast-manifest-01 §10.
+**Pointers.** In design-notes.md: [Security considerations](design-notes.md#security-considerations) (the threat table), [Privacy considerations](design-notes.md#privacy-considerations), [Consent model](design-notes.md#consent-model), [Untrusted input and the Rule of 2](design-notes.md#untrusted-input-and-the-rule-of-2) and [What TLS provides and what this profile provides](design-notes.md#what-tls-provides-and-what-this-profile-provides). Also [security-privacy-questionnaire.md](security-privacy-questionnaire.md) and draft-ramadan-mboned-mcast-manifest-02 §10.
 
 ## Hard open problems
 
@@ -276,9 +276,9 @@ Thanks to the proposals and projects that shaped this one: Akamai's Multicast Re
 
 ### IETF documents that define the mechanisms
 
-- draft-ramadan-mboned-mcast-manifest-01, "Signed Digest Manifests for Multicast Datagram Authentication": the consent document, its well-known URI, `manifest-ed25519-2`, receiver rules and the browser profile.
-- draft-ramadan-moq-multicast-02, "Multicast Delivery and Endpoint Discovery for Media over QUIC": §5.1 (ECN) and §7.2 (the same records for Media over QUIC).
-- draft-ramadan-moq-fec-core-00, draft-ramadan-moq-fec-multicast-00, draft-ramadan-moq-fec-block-codes-00 and draft-ramadan-moq-fec-catalog-00: forward error correction for Media over QUIC.
+- draft-ramadan-mboned-mcast-manifest-02, "Signed Digest Manifests for Multicast Datagram Authentication": the consent document, its well-known URI, `manifest-ed25519-2`, receiver rules and the browser profile.
+- draft-ramadan-moq-multicast-03, "Multicast Delivery and Endpoint Discovery for Media over QUIC": §5.1 (ECN) and §7.2 (the same records for Media over QUIC).
+- draft-ramadan-moq-fec-core-01, draft-ramadan-moq-fec-multicast-01, draft-ramadan-moq-fec-block-codes-01 and draft-ramadan-moq-fec-catalog-01: forward error correction for Media over QUIC.
 - draft-jholland-quic-multicast-09, "Multicast Extension for QUIC".
 - draft-ietf-mboned-ambi-05, draft-ietf-mboned-dorms-08 and draft-ietf-mboned-multicast-security-02.
 - RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD), RFC 3168 and RFC 6040 (ECN), RFC 4035 (DNSSEC) and RFC 9119 (multicast over IEEE 802 wireless media).
@@ -343,7 +343,7 @@ dictionary MulticastReceiverOptions {
 
 dictionary MulticastDatagram {
   Uint8Array data;           // the UDP payload, unchanged, as a view into the chunk's one ArrayBuffer; only authenticated datagrams are delivered
-  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-01 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
+  unsigned long long _sequence;   // exposed to script as sequence (the leading _ escapes the WebIDL keyword); manifest position within `epoch` (draft-ramadan-mboned-mcast-manifest-02 section 5.2), which restarts it at any value; at most 2^53 - 1, so exact as a JavaScript Number
   unsigned long epoch;        // the `epoch` of the manifest that listed the datagram; `sequence` gives emission order only within one epoch
   DOMHighResTimeStamp receiveTime;   // arrival time as a relative high resolution time given the MulticastReceiver's relevant global object (coarsened as performance.now() is there), taken before the authentication hold
   MulticastEcn ecn;              // ECN field of the IP header as received (RFC 3168); "not-ect" when the sender does not mark; on the AMT path, the RFC 6040 decapsulated value

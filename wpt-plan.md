@@ -29,7 +29,7 @@ authenticated receive service so that no test depends on public multicast routin
   no datagram is delivered. A failed fetch, a certificate without an `iPAddress` SAN for S, a
   redirect, and a malformed document reject with `NetworkError`, never `NotAllowedError`.
 - Negative authentication cases, one per row of the draft-ramadan-mboned-mcast-manifest negative
-  vectors: a flipped signature bit, a signature by another key, a record signed for another port, an
+  vectors (N1-N15, in `Blockcast/multicast-receive` at `vectors/mcast-manifest/vectors.json`): a flipped signature bit, a signature by another key, a record signed for another port, an
   unknown `kid`, an `epoch` below `minEpoch`, a `sent` outside the freshness window (behind by more than
   7 s + `maxAuthDelayMs`, or ahead by more than 6 s), a `count` that does not match the length, an
   unknown `hash_alg`, a `ctx` that differs, a repeated `(kid, epoch, mseq)`, and a data datagram whose

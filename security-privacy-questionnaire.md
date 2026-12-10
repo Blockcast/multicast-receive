@@ -156,9 +156,12 @@ Yes:
   own `Clear-Site-Data` header clears neither, so a site cannot lift its own caps
   ([Privacy considerations]).
 - Consent documents, only in the HTTP cache, which is partitioned by top-level site. The user agent
-  keeps no consent cache of its own ([Consent model] step 2). The cache lifetime comes from the
-  response's `Cache-Control`, clamped to 60 s minimum and 24 h maximum
-  ([Sender consent document]).
+  keeps no consent cache of its own ([Consent model] step 2). For a direct source URL, the cache
+  lifetime comes from the response's `Cache-Control`, clamped to 60 s minimum and 24 h maximum.
+  For a DNS-located document, the effective lifetime is the earlier of that HTTP deadline and the
+  validated locator's TTL deadline. The user agent revalidates the locator before the DNS deadline
+  and does not continue relying on the document after a locator change, withdrawal or failed DNSSEC
+  validation ([Sender consent document]).
 
 Off the record (Incognito and Guest) no grant or consent state is stored ([Consent model] step 1).
 
@@ -198,7 +201,7 @@ an unparsable literal, a group outside the global SSM ranges, a loopback, link-l
 excluded source, a source and group of different address families, or a port below 1024, before
 any permission, fetch or socket step ([Errors and timing]). From these values the user agent:
 
-- fetches `https://<S>/.well-known/multicast-receive` with the document as client, mode `cors`,
+- fetches the sender's consent document, at `https://<S>/.well-known/multicast-receive` or at the URL that a DNSSEC-validated record in S's reverse zone names, with the document as client, mode `cors`,
   credentials omitted and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content
   rules, Local Network Access and CORS apply as they do to `fetch()` of the same URL
   ([Consent model] step 2);

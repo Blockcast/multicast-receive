@@ -41,7 +41,7 @@ sender has explicitly published for that origin, with per-datagram authenticity 
 browser and hard resource caps, cannot address an application byte to a page-chosen host.
 
 This draft cites the mechanisms the interface relies on and does not restate them. The sender consent
-document and its well-known URI, the manifest record, its verification, the integrity scheme names
+document, its well-known URI and its DNS locator record, the manifest record, its verification, the integrity scheme names
 such as <code>manifest-ed25519-2</code>, and the browser profile's limits are defined in [[MCAST-MANIFEST]]
 (sections 5, 7, 8 and 11.2); the same records for Media over QUIC and the receiver's ECN handling, in
 [[MOQ-MULTICAST]] (sections 5.1 and 7.2); forward error correction, in [[MOQ-FEC-CORE]].

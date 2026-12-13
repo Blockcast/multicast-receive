@@ -122,6 +122,11 @@ transient activation for a new grant, but MUST use the same rule on every platfo
 persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
 The user agent MUST show the prompt only while the document is visible; while the document is
 hidden, an open that needs the prompt MUST stay pending.
+If the user dismisses the prompt without answering it, the user agent MUST handle the open, and
+every open that shares that prompt, as if the prompt were still unanswered: it stays pending until
+<code>close()</code> ends it (step 8) or the user agent would end an unanswered prompt, and the
+dismissal counts toward any automatic block as an unanswered prompt would. Only the user's refusal
+rejects the open with <code>NotAllowedError</code>.
 In a private or ephemeral profile, one that does not persist site permission state, the user agent
 MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
 permission state that a profile without a grant reports. It MUST handle an open that would
@@ -173,7 +178,8 @@ errors.</li>
 </ol>
 
 Note: <code>opened</code> can stay pending without limit: in any profile while the prompt waits for
-an answer or the document is hidden, and in a private or ephemeral profile for as long as the
+an answer, after the user dismisses it, or while the document is hidden, and in a private or
+ephemeral profile for as long as the
 document lives (step 2). A page that waits for <code>opened</code> before it plays can therefore
 play nothing at all. A page never holds media playback on <code>opened</code>: it starts on unicast
 and switches to the multicast stream when <code>opened</code> resolves, as the
@@ -222,7 +228,7 @@ agent's resource limit.
 
 <h2 id=consent-ux>Consent and user-agent UI</h2>
 
-The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
+The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST leave the open pending, as an unanswered decision does (step 2 of the processing model); only the block outcome rejects it. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
 
 The user agent MUST NOT prompt again for an open covered by a persisted origin grant unless the user
 has revoked that grant or the requested capability has
@@ -276,11 +282,12 @@ happens there. The interface stays exposed in such profiles, and the permission 
 that of a profile without a grant. An open that gets no prompt in a profile without a grant, such
 as any open from a worker, is rejected at once in either kind of profile. Every outcome of an open
 in a private profile is then one that an ordinary profile can also produce, since a prompt there
-can go unanswered for as long as the page lives, so neither the interface, the state nor whether or
+can go unanswered, or be dismissed, for as long as the page lives, so neither the interface, the state nor whether or
 when an open settles reveals that private browsing is in use
 (<a href="https://www.w3.org/TR/design-principles/#do-not-expose-use-of-private-browsing-mode">Don't
 reveal that private browsing mode is engaged</a>). The converse does not hold: an open that is
-granted, or that a user's answer to the prompt denies, shows that a profile is not private.
+granted, or that the user refuses, shows that a profile is not private. A dismissal does not, since
+it leaves the open pending in every profile.
 
 Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.

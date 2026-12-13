@@ -211,7 +211,7 @@ Works everywhere but sends one copy per viewer. Not rejected: it is the fallback
 
 ## Consent dialog and status indicator
 
-The browser, rather than the page, presents an origin-scoped dialog before the first join. It names the page origin and sender, says that multicast data is authenticated but shared and therefore not confidential, and describes bandwidth and network-observability costs. The choices are Allow once, Allow for this site, or Block. Dismissal blocks the join. Incognito, Guest, private-browsing, ephemeral, and other non-persistent secure profiles do not show a prompt or retain a grant, so a prompt-required open stays pending, as if the prompt were never answered.
+The browser, rather than the page, presents an origin-scoped dialog before the first join. It names the page origin and sender, says that multicast data is authenticated but shared and therefore not confidential, and describes bandwidth and network-observability costs. The choices are Allow once, Allow for this site, or Block. Dismissing the dialog leaves the join pending, as if it were never answered; only Block refuses it. Incognito, Guest, private-browsing, ephemeral, and other non-persistent secure profiles do not show a prompt or retain a grant, so a prompt-required open stays pending, as if the prompt were never answered.
 
 Desktop and mobile browsers show a persistent browser-owned indicator while a membership is active. It names the origin, channel state, and whether native multicast or AMT is carrying the stream, and it provides revocation. Page content cannot draw this indicator or select a relay.
 

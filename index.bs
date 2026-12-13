@@ -120,7 +120,12 @@ capability permission, and any local-network capability required by the selected
 check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
 transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
 persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
-Private or ephemeral profiles MUST NOT copy or persist a grant. Revocation MUST close every active
+In a private or ephemeral profile, one that does not persist site permission state, the user agent
+MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
+permission state that a profile without a grant reports, and MUST reject with
+<code>NotAllowedError</code> an open that would otherwise prompt, after a randomized delay that
+runs only while the document is visible, so that neither the permission state nor the timing of the
+rejection reveals the kind of profile. Revocation MUST close every active
 receiver for that origin with <code>consent-withdrawn</code>.</li>
 <li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
 settings object. A worker MAY use an existing grant without prompting. A worker MUST NOT create a
@@ -200,7 +205,7 @@ agent's resource limit.
 The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.
 
 The user agent MUST NOT prompt again for an open covered by a persisted origin grant unless the user
-has revoked that grant, the profile is private or ephemeral, or the requested capability has
+has revoked that grant or the requested capability has
 materially changed. A temporary grant MUST expire when its defined profile or browsing-session scope
 ends. The ordinary secure-transport indicator remains the indicator for HTTPS; the active-membership
 indicator is an additional browser-owned indicator because an HTTPS lock does not describe a shared
@@ -242,6 +247,15 @@ summarize security and privacy. design-notes.md covers them in these sections:
 * <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#datagram-authenticity">Datagram authenticity</a>.
 * <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#amt-gateway-networks-without-native-ssm">AMT gateway: networks without native SSM</a>.
 * <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a>.
+
+In a private or ephemeral profile no open succeeds: the user agent shows no prompt, keeps no grant,
+and rejects an open that would prompt after a randomized delay (step 2 of the
+<a href="#processing-model">processing model</a>), so no consent fetch, join or relay discovery
+happens there. The interface stays exposed in such profiles, the permission state is that of a
+profile without a grant, and the delay stands in for the time a user takes to answer a prompt, so
+that neither the interface, the state nor the timing reveals that private browsing is in use
+(<a href="https://www.w3.org/TR/design-principles/#do-not-expose-use-of-private-browsing-mode">Don't
+reveal that private browsing mode is engaged</a>).
 
 Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.

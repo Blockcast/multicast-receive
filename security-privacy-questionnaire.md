@@ -308,11 +308,14 @@ The design record treats these identifier risks:
 ## 2.15. How do the features in this specification work in the context of a browser’s Private Browsing or Incognito mode?
 
 Off the record (Incognito and Guest), `permissions.query` returns "prompt", as in a profile with no
-grant. An open that would prompt shows no prompt and is denied after a randomized,
-visibility-gated delay, as Chrome does for notifications in Incognito. An open from a worker, or
-from a frame without transient activation, is denied at once, as in a profile with no grant. No
-grant or consent state is stored. Neither the permission state nor the denial's timing reveals
-private browsing ([Consent model] step 1, [Privacy considerations]).
+grant. An open that would prompt shows no prompt and stays pending, as if the prompt were never
+answered, with that prompt's other effects on the page, such as leaving fullscreen; the page can
+still end it with `close()`. An open from a worker, or from a frame without
+transient activation, is denied at once, as in a profile with no grant. In a profile that keeps
+permissions, a dismissed prompt leaves the open pending in the same way, so a dismissal and an
+off-the-record profile look the same to the page; only Allow or Block shows that a profile keeps
+permissions. No grant or consent state is stored. Neither the permission state nor whether or when an open settles reveals private
+browsing ([Consent model] step 1, [Privacy considerations]).
 
 ## 2.16. Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
 

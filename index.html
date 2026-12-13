@@ -8,7 +8,7 @@
   <meta content="Bikeshed version e0b165ae4, updated Mon Nov 2 15:16:49 2026 -0800" name="generator">
   <link href="https://github.com/Blockcast/multicast-receive" rel="canonical">
   <link href="https://www.w3.org/2008/site/images/favicon.ico" rel="icon">
-  <meta content="dc3a700c2f6f7616d65b23dd3215aca90081c378" name="revision">
+  <meta content="78114752101947f58fd61fe1af85d791dfdfdf18" name="revision">
   <meta content="dark light" name="color-scheme">
   <link href="https://www.w3.org/StyleSheets/TR/2021/dark.css" media="(prefers-color-scheme: dark)" rel="stylesheet" type="text/css">
 <style>/* Boilerplate: style-autolinks */
@@ -734,7 +734,7 @@ c-[il] { color: #000000 } /* Literal.Number.Integer.Long */
   <div class="head">
    <h1 class="no-ref p-name" id="title">Multicast Receive for the Open Web</h1>
    <p id="w3c-state"><a href="https://www.w3.org/standards/types/#UD">Unofficial Proposal Draft</a>,
-    <time class="dt-updated" datetime="2026-12-10">10 December 2026</time></p>
+    <time class="dt-updated" datetime="2026-12-13">13 December 2026</time></p>
    <details open>
     <summary>More details about this document</summary>
     <div data-fill-with="spec-metadata">
@@ -882,12 +882,34 @@ capability permission, and any local-network capability required by the selected
 check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
 transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
 persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
-Private or ephemeral profiles MUST NOT copy or persist a grant. Revocation MUST close every active
-receiver for that origin with <code>consent-withdrawn</code>.
+The user agent MUST show the prompt only while the document is visible; while the document is
+hidden, an open that needs the prompt MUST stay pending.
+If the user dismisses the prompt without answering it, the user agent MUST handle the open, and
+every open that shares that prompt, as if the prompt were still unanswered: it stays pending until
+<code>close()</code> ends it (step 8) or the user agent would end an unanswered prompt, and the
+dismissal counts toward any automatic block as an unanswered prompt would. Only the user’s refusal
+rejects the open with <code>NotAllowedError</code>.
+In a private or ephemeral profile, one that does not persist site permission state, the user agent
+MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
+permission state that a profile without a grant reports. It MUST handle an open that would
+otherwise prompt, and every open that would share that prompt, as if it had shown the prompt and
+the user never answered: such an open stays pending until <code>close()</code> ends it (step 8) or
+the user agent would end that unanswered prompt, for example because the document is discarded, is
+navigated away from or enters fullscreen, and then ends as an open with that prompt would. It MUST
+also give the page every other effect of that prompt that the page can observe, such as leaving
+fullscreen or moving focus to show it, its effect on whether the document can enter the
+back/forward cache, and its count toward any automatic block after repeated unanswered prompts. It
+MUST reject an open that a profile without a grant denies without a prompt, such as one from a
+worker (step 3) or one without a transient activation that the user agent requires, as that profile
+does. Everything an open does in such a profile, staying pending included, is then something an
+open in a profile without a grant can also do, so neither the permission state nor an open reveals
+the kind of profile. Revocation MUST close every active receiver for that origin with
+<code>consent-withdrawn</code>.
     <li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
-settings object. A worker MAY use an existing grant without prompting. A worker MUST NOT create a
-persistent grant by itself. Terminating the worker or discarding its global object MUST close its
-memberships.
+settings object. A worker MAY use an existing grant. An open from a worker MUST NOT show the prompt
+or create a grant, and without an existing grant MUST reject <code>opened</code> with
+<code>NotAllowedError</code> at once, in every profile. Terminating the worker or discarding its
+global object MUST close its memberships.
     <li>After permission succeeds, the user agent MUST fetch the sender consent resource over HTTPS and
 apply ordinary secure-context, CSP, CORS, and mixed-content checks. The response MUST authorize the
 requesting origin and the exact source, group, and port. A failed fetch, invalid certificate,
@@ -916,6 +938,14 @@ stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 <code>closed</code> with the specified reason and MUST NOT expose implementation-specific socket
 errors.
    </ol>
+   <p class="note" role="note"><span class="marker">Note:</span> <code>opened</code> can stay pending without limit: in any profile while the prompt waits for
+an answer, after the user dismisses it, or while the document is hidden, and in a private or
+ephemeral profile for as long as the
+document lives (step 2). A page that waits for <code>opened</code> before it plays can therefore
+play nothing at all. A page never holds media playback on <code>opened</code>: it starts on unicast
+and switches to the multicast stream when <code>opened</code> resolves, as the
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#example">explainer’s example</a>
+does.</p>
    <p>The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
 this draft. A user agent MUST verify the canonical signed bytes, key identity, the freshness
 window on each record’s <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by <a data-link-type="biblio" href="#biblio-mcast-manifest" title="Signed Digest Manifests for Multicast Datagram Authentication">[MCAST-MANIFEST]</a> (the receiver rules and the browser profile).
@@ -950,9 +980,9 @@ be rejected. The value MUST NOT be presented as a measured receive rate. A manif
 the ceiling for new admissions and MUST NOT silently raise an existing membership above the user
 agent’s resource limit.</p>
    <h2 class="heading settled" data-level="3" id="consent-ux"><span class="secno">3. </span><span class="content">Consent and user-agent UI</span><a class="self-link" href="#consent-ux"></a></h2>
-   <p>The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST block the open. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.</p>
+   <p>The user agent MUST present an origin-scoped consent decision before the first open that would join a multicast channel. The browser-owned UI MUST name the requesting origin and sender, state that the selected multicast stream is shared on the network and authenticated but not confidential, and explain that the join can consume bandwidth and expose the join to the access network or an AMT relay. The UI MUST state that this capability does not grant the page access to unrelated user data or arbitrary network destinations. The UI MUST provide a temporary grant, a persistent origin grant, and a block outcome, or equivalent controls with the same semantics. Dismissal MUST leave the open pending, as an unanswered decision does (step 2 of the processing model); only the block outcome rejects it. Page content MUST NOT be able to draw or imitate the decision or active-membership indicator.</p>
    <p>The user agent MUST NOT prompt again for an open covered by a persisted origin grant unless the user
-has revoked that grant, the profile is private or ephemeral, or the requested capability has
+has revoked that grant or the requested capability has
 materially changed. A temporary grant MUST expire when its defined profile or browsing-session scope
 ends. The ordinary secure-transport indicator remains the indicator for HTTPS; the active-membership
 indicator is an additional browser-owned indicator because an HTTPS lock does not describe a shared
@@ -960,7 +990,7 @@ multicast join or its network-observable side effects.
 The user agent MUST NOT suppress or repurpose the ordinary HTTPS secure-context indicator for a
 multicast grant. Sites whose secure-context treatment must remain unambiguous SHOULD use a dedicated
 origin or subdomain for multicast-authorized content.</p>
-   <p>The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt is denied. Existing grants are not copied into such a profile.</p>
+   <p>The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt stays pending, as if the prompt had never been answered (step 2 of the <a href="#processing-model">processing model</a>). Existing grants are not copied into such a profile.</p>
    <p>While a membership is active, desktop and mobile user agents show a browser-owned status indicator associated with the origin. It exposes the origin, sender, channel state, and transport (native multicast or AMT), and provides a path to revoke the grant and close memberships. The indicator never exposes payload data or a page-controlled relay. It is available to assistive technologies and remains visible while the page is backgrounded.</p>
    <h2 class="heading settled" data-level="4" id="congestion-and-fallback"><span class="secno">4. </span><span class="content">Congestion feedback and AMT fallback</span><a class="self-link" href="#congestion-and-fallback"></a></h2>
    <p>The user agent reads the ECN field of every datagram, on the native path and through an AMT tunnel (<a data-link-type="biblio" href="#biblio-rfc6040" title="Tunnelling of Explicit Congestion Notification">[RFC6040]</a>, section 4.2), and delivers it to the page with the datagram. A CE mark is a rate signal. A page that offers several renditions treats a CE-marked datagram as it treats a lost one and moves to a lower rendition, the receiver-driven reaction that <a data-link-type="biblio" href="#biblio-rfc3168" title="The Addition of Explicit Congestion Notification (ECN) to IP">[RFC3168]</a> (section 6) and <a data-link-type="biblio" href="#biblio-rfc8085" title="UDP Usage Guidelines">[RFC8085]</a> (section 4.1) describe for a sender that offers several groups. On a QUIC multicast channel, the QUIC profile counts the codepoints on authenticated packets and sends cumulative counts in its <code>MC_ACK</code>/<code>MC_ACK_ECN</code> frames over the channel’s authenticated unicast control connection (draft-jholland-quic-multicast-09, section 10.6). A non-QUIC sender instead receives whatever summary the page reports to its own server. The user agent sends no generic report to a sender and no per-datagram notification.</p>
@@ -993,6 +1023,20 @@ and
     <li data-md>
      <p><a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a>.</p>
    </ul>
+   <p>In a private or ephemeral profile no open succeeds: the user agent shows no prompt, keeps no grant,
+and handles an open that would prompt as if the prompt had been shown and never answered, in
+everything the page can observe but the prompt itself (step 2 of the
+<a href="#processing-model">processing model</a>), so no consent fetch, join or relay discovery
+happens there. The interface stays exposed in such profiles, and the permission state is
+that of a profile without a grant. An open that gets no prompt in a profile without a grant, such
+as any open from a worker, is rejected at once in either kind of profile. Every outcome of an open
+in a private profile is then one that an ordinary profile can also produce, since a prompt there
+can go unanswered, or be dismissed, for as long as the page lives, so neither the interface, the state nor whether or
+when an open settles reveals that private browsing is in use
+(<a href="https://www.w3.org/TR/design-principles/#do-not-expose-use-of-private-browsing-mode">Don’t
+reveal that private browsing mode is engaged</a>). The converse does not hold: an open that is
+granted, or that the user refuses, shows that a profile is not private. A dismissal does not, since
+it leaves the open pending in every profile.</p>
    <p>Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.</p>
    <h2 class="heading non-normative settled" data-level="6" id="acknowledgements"><span class="secno">6. </span><span class="content">Acknowledgements</span><a class="self-link" href="#acknowledgements"></a></h2>

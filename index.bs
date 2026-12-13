@@ -124,17 +124,16 @@ The user agent MUST show the prompt only while the document is visible; while th
 hidden, an open that needs the prompt MUST stay pending.
 In a private or ephemeral profile, one that does not persist site permission state, the user agent
 MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
-permission state that a profile without a grant reports. It MUST handle an open that would
-otherwise prompt as if it had shown the prompt to a user who dismisses it after a randomized delay;
-that dismissal rejects the open with <code>NotAllowedError</code>. The delay stands in for the
-user's answer and counts only time in which the prompt would be shown: opens that would share a
-prompt share one delay, and none counts while the document is hidden. It MUST reject an open that
-a profile without a grant denies without a prompt, such as one from a worker (step 3) or one
-without a transient activation that the user agent requires, as that profile does, with no added
-delay. Every outcome of an open in such a profile is then one that a profile without a grant can
-also produce, so neither the permission state nor the timing of a rejection reveals the kind of
-profile. Revocation MUST close every active receiver for that origin with
-<code>consent-withdrawn</code>.</li>
+permission state that a profile without a grant reports. It MUST leave an open that would
+otherwise prompt pending, as if the prompt had been shown and never answered, and likewise every
+open that would share that prompt; <code>close()</code> still ends such an open (step 8), and when
+the document is discarded or navigated away from, the user agent MUST end it as it ends an open
+whose prompt is unanswered. It MUST reject an open that a profile without a grant denies without a
+prompt, such as one from a worker (step 3) or one without a transient activation that the user
+agent requires, as that profile does. Every outcome of an open in such a profile, one that stays
+pending included, is then one that a profile without a grant can also produce, so neither the
+permission state nor whether or when an open settles reveals the kind of profile. Revocation MUST
+close every active receiver for that origin with <code>consent-withdrawn</code>.</li>
 <li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
 settings object. A worker MAY use an existing grant. An open from a worker MUST NOT show the prompt
 or create a grant, and without an existing grant MUST reject <code>opened</code> with
@@ -168,6 +167,14 @@ stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 <code>closed</code> with the specified reason and MUST NOT expose implementation-specific socket
 errors.</li>
 </ol>
+
+Note: <code>opened</code> can stay pending without limit: in any profile while the prompt waits for
+an answer or the document is hidden, and in a private or ephemeral profile for as long as the
+document lives (step 2). A page that waits for <code>opened</code> before it plays can therefore
+play nothing at all. A page never holds media playback on <code>opened</code>: it starts on unicast
+and switches to the multicast stream when <code>opened</code> resolves, as the
+<a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#example">explainer's example</a>
+does.
 
 The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
 this draft. A user agent MUST verify the canonical signed bytes, key identity, the freshness
@@ -223,7 +230,7 @@ The user agent MUST NOT suppress or repurpose the ordinary HTTPS secure-context 
 multicast grant. Sites whose secure-context treatment must remain unambiguous SHOULD use a dedicated
 origin or subdomain for multicast-authorized content.
 
-The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt is denied. Existing grants are not copied into such a profile.
+The dialog is unavailable in Incognito, Guest, private-browsing, ephemeral, or other profiles that do not persist site permission state. In those profiles an open that would require a prompt stays pending, as if the prompt had never been answered (step 2 of the <a href="#processing-model">processing model</a>). Existing grants are not copied into such a profile.
 
 While a membership is active, desktop and mobile user agents show a browser-owned status indicator associated with the origin. It exposes the origin, sender, channel state, and transport (native multicast or AMT), and provides a path to revoke the grant and close memberships. The indicator never exposes payload data or a page-controlled relay. It is available to assistive technologies and remains visible while the page is backgrounded.
 
@@ -258,18 +265,17 @@ summarize security and privacy. design-notes.md covers them in these sections:
 * <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a>.
 
 In a private or ephemeral profile no open succeeds: the user agent shows no prompt, keeps no grant,
-and handles an open that would prompt as if a user had dismissed the prompt after a randomized delay
+and leaves an open that would prompt pending, as if the prompt had been shown and never answered
 (step 2 of the <a href="#processing-model">processing model</a>), so no consent fetch, join or relay
-discovery happens there. The interface stays exposed in such profiles, the permission state is that
-of a profile without a grant, and the delay stands in for the time a user takes to answer a prompt
-and counts only while the prompt would be shown. An open that gets no prompt in a profile without a
-grant, such as any open from a worker, is rejected at once in either kind of profile. Every outcome
-of an open in a private profile is then one that an ordinary profile can also produce, so neither
-the interface, the state nor the timing reveals that private browsing is in use
+discovery happens there. The interface stays exposed in such profiles, and the permission state is
+that of a profile without a grant. An open that gets no prompt in a profile without a grant, such
+as any open from a worker, is rejected at once in either kind of profile. Every outcome of an open
+in a private profile is then one that an ordinary profile can also produce, since a prompt there
+can go unanswered for as long as the page lives, so neither the interface, the state nor whether or
+when an open settles reveals that private browsing is in use
 (<a href="https://www.w3.org/TR/design-principles/#do-not-expose-use-of-private-browsing-mode">Don't
-reveal that private browsing mode is engaged</a>, which cites Payment Request's <code>show()</code>
-acting as if the user had immediately aborted). The converse does not hold: an open that is granted,
-or whose prompt stays unanswered past such a delay, shows that a profile is not private.
+reveal that private browsing mode is engaged</a>). The converse does not hold: an open that is
+granted, or that a user's answer to the prompt denies, shows that a profile is not private.
 
 Answers to the W3C TAG "Self-Review Questionnaire: Security and Privacy" are in
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/security-privacy-questionnaire.md">security-privacy-questionnaire.md</a>.

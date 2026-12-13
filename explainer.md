@@ -96,9 +96,8 @@ The payload is the sender's UDP payload, unchanged, and the page brings its own 
 
 ```js
 async function startLive() {
-  if (!('MulticastReceiver' in self)) {
-    return startUnicastFallback();
-  }
+  playUnicast();   // play at once: opened stays pending while the prompt is unanswered, possibly for good
+  if (!('MulticastReceiver' in self)) return;
 
   const rx = new MulticastReceiver({
     groupAddress: '232.10.20.30',
@@ -109,6 +108,7 @@ async function startLive() {
   try {
     const { readable, maxBitrate, integrityScheme } = await rx.opened;
     console.log(`joined; sender declares ${maxBitrate} bit/s, scheme ${integrityScheme}`);
+    playMulticast(decoder);   // unicast plays on until the decoder can take over
     for await (const chunk of readable) {   // 1 to 64 datagrams per chunk
       for (const { data, ecn } of chunk) {
         if (ecn === 'ce') abr.congestionMark();   // counted as a loss: a router marked where it would have dropped
@@ -122,7 +122,7 @@ async function startLive() {
     // NotAllowedError: permission, policy, no matching channel or limits.
     // NetworkError: consent fetch (including a CORS refusal or CSP block), bind or OS failure,
     // or, while reading, any close other than close(); rx.closed names the reason.
-    startUnicastFallback();
+    playUnicast();   // stay on unicast, or return to it
   }
 }
 
@@ -211,7 +211,7 @@ Works everywhere but sends one copy per viewer. Not rejected: it is the fallback
 
 ## Consent dialog and status indicator
 
-The browser, rather than the page, presents an origin-scoped dialog before the first join. It names the page origin and sender, says that multicast data is authenticated but shared and therefore not confidential, and describes bandwidth and network-observability costs. The choices are Allow once, Allow for this site, or Block. Dismissal blocks the join. Incognito, Guest, private-browsing, ephemeral, and other non-persistent secure profiles do not show a prompt or retain a grant, so a prompt-required open is denied.
+The browser, rather than the page, presents an origin-scoped dialog before the first join. It names the page origin and sender, says that multicast data is authenticated but shared and therefore not confidential, and describes bandwidth and network-observability costs. The choices are Allow once, Allow for this site, or Block. Dismissal blocks the join. Incognito, Guest, private-browsing, ephemeral, and other non-persistent secure profiles do not show a prompt or retain a grant, so a prompt-required open stays pending, as if the prompt were never answered.
 
 Desktop and mobile browsers show a persistent browser-owned indicator while a membership is active. It names the origin, channel state, and whether native multicast or AMT is carrying the stream, and it provides revocation. Page content cannot draw this indicator or select a relay.
 
@@ -242,7 +242,7 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 - Where a broadcast receiver delivers a channel, whether and when it arrives can show a granted page the device's location to within that broadcast's coverage.
 - Every new membership holds its first delivery for a random 1 to 3 s, which hides whether another page already receives the group. That timing attack was raised against the earlier design (GrumpyOldTroll/wicg-multicast-receiver-api#3).
 - A granted page can learn a few bits of network fingerprint: whether the network delivers native multicast, ECN marks, and arrival-time dispersion.
-- In private browsing, an open that would prompt is denied after a randomized delay, and no grant is stored. Grants are cleared with site data.
+- In private browsing, an open that would prompt shows no prompt and stays pending, as if the prompt were never answered, and no grant is stored. Grants are cleared with site data.
 
 **Pointers.** In design-notes.md: [Security considerations](design-notes.md#security-considerations) (the threat table), [Privacy considerations](design-notes.md#privacy-considerations), [Consent model](design-notes.md#consent-model), [Untrusted input and the Rule of 2](design-notes.md#untrusted-input-and-the-rule-of-2) and [What TLS provides and what this profile provides](design-notes.md#what-tls-provides-and-what-this-profile-provides). Also [security-privacy-questionnaire.md](security-privacy-questionnaire.md) and draft-ramadan-mboned-mcast-manifest-02 §10.
 

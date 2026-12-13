@@ -120,17 +120,23 @@ capability permission, and any local-network capability required by the selected
 check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
 transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
 persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
+The user agent MUST show the prompt only while the document is visible; while the document is
+hidden, an open that needs the prompt MUST stay pending.
 In a private or ephemeral profile, one that does not persist site permission state, the user agent
 MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
-permission state that a profile without a grant reports, and MUST reject with
-<code>NotAllowedError</code> an open that would otherwise prompt, after a randomized delay that
-runs only while the document is visible, so that neither the permission state nor the timing of the
-rejection reveals the kind of profile. Revocation MUST close every active
-receiver for that origin with <code>consent-withdrawn</code>.</li>
+permission state that a profile without a grant reports. It MUST reject an open that would
+otherwise prompt with <code>NotAllowedError</code> after a randomized delay that stands in for the
+user's answer: opens that would share a prompt share one delay, and the delay, like the prompt,
+runs only while the document is visible. It MUST reject an open that a profile without a grant
+denies without a prompt, such as one from a worker (step 3) or one without a transient activation
+that the user agent requires, as that profile does, with no added delay. Neither the permission
+state nor the timing of a rejection then reveals the kind of profile. Revocation MUST close every
+active receiver for that origin with <code>consent-withdrawn</code>.</li>
 <li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
-settings object. A worker MAY use an existing grant without prompting. A worker MUST NOT create a
-persistent grant by itself. Terminating the worker or discarding its global object MUST close its
-memberships.</li>
+settings object. A worker MAY use an existing grant. An open from a worker MUST NOT show the prompt
+or create a grant, and without an existing grant MUST reject <code>opened</code> with
+<code>NotAllowedError</code> at once, in every profile. Terminating the worker or discarding its
+global object MUST close its memberships.</li>
 <li>After permission succeeds, the user agent MUST fetch the sender consent resource over HTTPS and
 apply ordinary secure-context, CSP, CORS, and mixed-content checks. The response MUST authorize the
 requesting origin and the exact source, group, and port. A failed fetch, invalid certificate,
@@ -252,8 +258,10 @@ In a private or ephemeral profile no open succeeds: the user agent shows no prom
 and rejects an open that would prompt after a randomized delay (step 2 of the
 <a href="#processing-model">processing model</a>), so no consent fetch, join or relay discovery
 happens there. The interface stays exposed in such profiles, the permission state is that of a
-profile without a grant, and the delay stands in for the time a user takes to answer a prompt, so
-that neither the interface, the state nor the timing reveals that private browsing is in use
+profile without a grant, and the delay stands in for the time a user takes to answer a prompt and,
+like a prompt, runs only while the document is visible. An open that gets no prompt in a profile
+without a grant, such as any open from a worker, is rejected at once in either kind of profile. So
+neither the interface, the state nor the timing reveals that private browsing is in use
 (<a href="https://www.w3.org/TR/design-principles/#do-not-expose-use-of-private-browsing-mode">Don't
 reveal that private browsing mode is engaged</a>).
 

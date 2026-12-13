@@ -150,7 +150,7 @@ RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.
 
 ### Live delivery from a CDN or broadcaster
 
-A sports site serves its player over HTTPS. When the viewer presses play, the page opens a `MulticastReceiver` for the broadcaster's channel and keeps its unicast stream ready. If the network delivers SSM or an AMT relay answers on it, or the sender publishes relays in a signed reverse zone that the browser can validate, the stream arrives by multicast; otherwise the page stays on unicast. The broadcaster serves the consent document from its source address and signs its flow (draft-ramadan-mboned-mcast-manifest-02 §6).
+A sports site serves its player over HTTPS. When the viewer presses play, the page opens a `MulticastReceiver` for the broadcaster's channel and keeps its unicast stream ready. If the network delivers SSM or an AMT relay answers on it, or the sender publishes relays in a signed reverse zone that the browser can validate, the stream arrives by multicast; otherwise the page stays on unicast. The broadcaster serves the consent document from its source address and signs its flow (draft-ramadan-mboned-mcast-manifest-02 §6). When a CDN delivers the channel for the broadcaster, the CDN is the sender; [Provisioning from CDN metadata](design-notes.md#provisioning-from-cdn-metadata) shows how CDN interconnection metadata can fill its consent document.
 
 ### Devices on the local network
 

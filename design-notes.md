@@ -257,7 +257,7 @@ Prior art. The per-origin grant is the CORS gate of DORMS (draft-ietf-mboned-dor
 
 Informative. When a content provider's CDN (the upstream CDN, uCDN) delegates delivery to a network that operates the source S (the downstream CDN, dCDN), the dCDN is the sender: it publishes the consent document for S and signs the channels. CDN Interconnection (CDNI) metadata can carry the content side's policy to it; addresses and keys stay with the sender, which alone can sign.
 
-| Consent document member | Where the dCDN takes it from |
+| Consent document member or response header | Where the dCDN takes it from |
 |---|---|
 | `Access-Control-Allow-Origin` | The origins the uCDN allows to receive, as an `MI.AccessControlAllowOrigin` object (draft-ietf-cdni-edge-control-metadata-13 section 3.3.1) whose `wildcard-return` is false, so the dCDN echoes a matching `Origin` and sends `Vary: Origin`; `*` is not consent. A player in an iframe needs the frame's origin listed. |
 | `Cache-Control` `max-age` | A lifetime the uCDN sets, from 60 to 86400 seconds, sent with `must-revalidate`. |

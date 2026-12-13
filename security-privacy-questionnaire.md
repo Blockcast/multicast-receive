@@ -309,7 +309,8 @@ The design record treats these identifier risks:
 
 Off the record (Incognito and Guest), `permissions.query` returns "prompt", as in a profile with no
 grant. An open that would prompt shows no prompt and stays pending, as if the prompt were never
-answered; the page can still end it with `close()`. An open from a worker, or from a frame without
+answered, with that prompt's other effects on the page, such as leaving fullscreen; the page can
+still end it with `close()`. An open from a worker, or from a frame without
 transient activation, is denied at once, as in a profile with no grant. No grant or consent state
 is stored. Neither the permission state nor whether or when an open settles reveals private
 browsing ([Consent model] step 1, [Privacy considerations]).

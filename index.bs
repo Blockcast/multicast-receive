@@ -124,16 +124,20 @@ The user agent MUST show the prompt only while the document is visible; while th
 hidden, an open that needs the prompt MUST stay pending.
 In a private or ephemeral profile, one that does not persist site permission state, the user agent
 MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
-permission state that a profile without a grant reports. It MUST leave an open that would
-otherwise prompt pending, as if the prompt had been shown and never answered, and likewise every
-open that would share that prompt; <code>close()</code> still ends such an open (step 8), and when
-the document is discarded or navigated away from, the user agent MUST end it as it ends an open
-whose prompt is unanswered. It MUST reject an open that a profile without a grant denies without a
-prompt, such as one from a worker (step 3) or one without a transient activation that the user
-agent requires, as that profile does. Every outcome of an open in such a profile, one that stays
-pending included, is then one that a profile without a grant can also produce, so neither the
-permission state nor whether or when an open settles reveals the kind of profile. Revocation MUST
-close every active receiver for that origin with <code>consent-withdrawn</code>.</li>
+permission state that a profile without a grant reports. It MUST handle an open that would
+otherwise prompt, and every open that would share that prompt, as if it had shown the prompt and
+the user never answered: such an open stays pending until <code>close()</code> ends it (step 8) or
+the user agent would end that unanswered prompt, for example because the document is discarded, is
+navigated away from or enters fullscreen, and then ends as an open with that prompt would. It MUST
+also give the page every other effect of that prompt that the page can observe, such as leaving
+fullscreen or moving focus to show it, its effect on whether the document can enter the
+back/forward cache, and its count toward any automatic block after repeated unanswered prompts. It
+MUST reject an open that a profile without a grant denies without a prompt, such as one from a
+worker (step 3) or one without a transient activation that the user agent requires, as that profile
+does. Everything an open does in such a profile, staying pending included, is then something an
+open in a profile without a grant can also do, so neither the permission state nor an open reveals
+the kind of profile. Revocation MUST close every active receiver for that origin with
+<code>consent-withdrawn</code>.</li>
 <li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
 settings object. A worker MAY use an existing grant. An open from a worker MUST NOT show the prompt
 or create a grant, and without an existing grant MUST reject <code>opened</code> with
@@ -265,9 +269,10 @@ summarize security and privacy. design-notes.md covers them in these sections:
 * <a href="https://github.com/Blockcast/multicast-receive/blob/main/design-notes.md#errors-and-timing">Errors and timing</a>.
 
 In a private or ephemeral profile no open succeeds: the user agent shows no prompt, keeps no grant,
-and leaves an open that would prompt pending, as if the prompt had been shown and never answered
-(step 2 of the <a href="#processing-model">processing model</a>), so no consent fetch, join or relay
-discovery happens there. The interface stays exposed in such profiles, and the permission state is
+and handles an open that would prompt as if the prompt had been shown and never answered, in
+everything the page can observe but the prompt itself (step 2 of the
+<a href="#processing-model">processing model</a>), so no consent fetch, join or relay discovery
+happens there. The interface stays exposed in such profiles, and the permission state is
 that of a profile without a grant. An open that gets no prompt in a profile without a grant, such
 as any open from a worker, is rejected at once in either kind of profile. Every outcome of an open
 in a private profile is then one that an ordinary profile can also produce, since a prompt there

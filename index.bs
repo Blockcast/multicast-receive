@@ -156,8 +156,8 @@ origin and the exact source, group, and port. Exact origin authorization is requ
 <code>null</code> authorization is not sufficient. The user agent MUST enforce the profile's bounded
 response size and fetch duration, and MUST NOT expose the consent body to script. A failed discovery
 or fetch, invalid authentication, failed authorization, or malformed consent document MUST reject
-<code>opened</code> with <code>NetworkError</code>. A profile MUST NOT follow a redirect that loses the
-authenticated sender binding. A document that passed every check and names the origin, but lists no
+<code>opened</code> with <code>NetworkError</code>. The user agent MUST NOT follow a redirect during
+consent discovery. A document that passed every check and names the origin, but lists no
 channel matching the exact source, group and port (or whose only matching channel has an unusable key
 set), MUST reject <code>opened</code> with <code>NotAllowedError</code>. A profile MAY use the source-IP
 <code>/.well-known/multicast-receive</code> resource, a canonical sender host, or another authenticated

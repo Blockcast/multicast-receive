@@ -91,8 +91,8 @@ origin, and a wildcard or `null` authorization is not consent. The resource must
 manifest profiles use `https://<S>/.well-known/multicast-receive` or an HTTPS URL named by a
 DNSSEC-validated consent locator in S's reverse zone. Other authenticated profiles may bind a
 canonical host or another resource to S; page script cannot choose the endpoint. The user agent
-bounds response size, fetch duration and freshness, rejects redirects that lose the authenticated
-binding, and never exposes the consent body to script. The consent document format is defined by
+uses credentials omitted and redirect `error`, bounds response size, fetch duration and freshness,
+and never exposes the consent body to script. The consent document format is defined by
 draft-ramadan-mboned-mcast-manifest-02 (§8.2, §8.3 and §11.1).
 For a DNS-located document, the user agent relies on it only until the earlier of the HTTP freshness deadline and the validated locator's TTL deadline, using the minimum TTL across the validated locator record and any aliases it relies on. It revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a missing, expired or DNSSEC-invalid locator removes that located consent and closes the membership with `"consent-withdrawn"`.
 4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-02 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.

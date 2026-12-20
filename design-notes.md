@@ -371,7 +371,7 @@ For a DNS-located document, the user agent instead fetches the HTTPS URL named b
 consent resource through an authenticated transport profile and performs a Fetch-spec fetch with the
 document (or the worker's owner document) as client, mode `cors`, credentials omitted, and redirect
 `error`. The profile determines the resource location and its binding to S; page script cannot provide
-either. The document's CSP `connect-src`, referrer policy, mixed-content rules, Local Network Access
+either, and the user agent does not follow redirects. The document's CSP `connect-src`, referrer policy, mixed-content rules, Local Network Access
 client security state and CORS apply to that fetch. The response must name the subscribing origin and
 authorize the exact `(S, G, port)`. A profile must bound response size, duration and freshness and
 must not follow a redirect that loses the authenticated sender binding. The user agent keeps no

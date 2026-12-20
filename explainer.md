@@ -32,7 +32,7 @@ The specification draft is [index.bs](index.bs). [design-notes.md](design-notes.
 
 `MulticastReceiver` lets an ordinary HTTPS page receive a source-specific multicast (SSM) stream: the datagrams that one source address S sends to one group address G (RFC 4607). The browser does the work: it asks the user, checks that the sender published the channel for this origin, joins the group (through its own AMT tunnel where the network has no multicast), authenticates every datagram against the sender's key, and hands the page a `ReadableStream` of authenticated payloads.
 
-It is not a socket, and it is not an Isolated Web App feature. A page cannot send a byte through it, cannot choose a destination, port or relay, and never sees a datagram the named sender did not sign. The only unicast request it causes to an address the page names is the consent fetch to S, which is bounded exactly as `fetch()` of the same URL is. It needs no install, no Direct Sockets and no isolated context: it is exposed to secure contexts as W3C Secure Contexts defines them, which means any page served over HTTPS.
+It is not a socket, and it is not an Isolated Web App feature. A page cannot send a byte through it, cannot choose a destination, port, relay, or consent endpoint, and never sees a datagram the named sender did not sign. The user agent performs only the bounded consent discovery required by an authenticated transport profile. It needs no install, no Direct Sockets and no isolated context: it is exposed to secure contexts as W3C Secure Contexts defines them, which means any page served over HTTPS.
 
 ### Implementation status
 
@@ -83,7 +83,17 @@ local-network capability required by the selected path. A user agent may combine
 one prompt or present separate prompts, but the result is origin-scoped, profile-scoped, revocable,
 accessible browser UI. A dedicated worker can use an existing grant but never creates a persistent
 grant by itself.
-3. **Sender consent.** The user agent fetches the sender's consent document as a CORS fetch with the page as client, either at `https://<S>/.well-known/multicast-receive` (whose certificate must be issued for S's IP address) or at the HTTPS URL named by a DNSSEC-validated consent locator in S's reverse zone (whose DNS name uses an ordinary certificate). CSP, mixed-content rules and Local Network Access apply as they do to `fetch()`. The response must name the page's origin, and a wildcard is not consent. The document lists S's channels, their declared bitrates and signing keys; draft-ramadan-mboned-mcast-manifest-02 defines its format (§8.2), fetching and caching (§8.3) and the well-known URI (§11.1).
+3. **Sender consent.** The user agent discovers a consent resource through an authenticated
+transport profile and fetches it as a CORS request with the page as client. CSP, mixed-content rules
+and Local Network Access apply as they do to that profile's fetch. The response must name the page's
+origin, and a wildcard or `null` authorization is not consent. The resource must authorize the exact
+`(source, group, port)` tuple and list the channel's declared bitrate and signing keys. The current
+manifest profiles use `https://<S>/.well-known/multicast-receive` or an HTTPS URL named by a
+DNSSEC-validated consent locator in S's reverse zone. Other authenticated profiles may bind a
+canonical host or another resource to S; page script cannot choose the endpoint. The user agent
+bounds response size, fetch duration and freshness, rejects redirects that lose the authenticated
+binding, and never exposes the consent body to script. The consent document format is defined by
+draft-ramadan-mboned-mcast-manifest-02 (§8.2, §8.3 and §11.1).
 For a DNS-located document, the user agent relies on it only until the earlier of the HTTP freshness deadline and the validated locator's TTL deadline, using the minimum TTL across the validated locator record and any aliases it relies on. It revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a missing, expired or DNSSEC-invalid locator removes that located consent and closes the membership with `"consent-withdrawn"`.
 4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-02 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
 5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-02 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-03 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.

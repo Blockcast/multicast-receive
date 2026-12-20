@@ -1,6 +1,6 @@
 # Multicast Receive for the Open Web
 
-A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages. Not a socket: a page cannot send or choose a port the sender did not publish, and the only unicast request it causes to a host it names is the consent fetch to the source.
+A purpose-built, receive-only, source-specific multicast API for ordinary HTTPS pages. Not a socket: a page cannot send or choose a port the sender did not publish, and cannot choose the consent endpoint. A user agent performs only the bounded consent discovery required by an authenticated transport profile.
 
 **Author:** Omar Ramadan (kkroo), Blockcast
 **Status:** Explainer draft, proposed for WICG incubation (a WICG/proposals issue is not yet filed). Repository: https://github.com/Blockcast/multicast-receive
@@ -220,7 +220,15 @@ Lifecycle. `close()` works in every state and never rejects; it resolves once th
 
 ### Sender consent document
 
-`https://<S>/.well-known/multicast-receive`, fetched by the user agent from the source IP literal S (an IPv6 S in brackets):
+The API requires a consent resource bound to the sender, the requesting origin, and the exact `(S, G,
+port)` tuple. Discovery is an implementation-neutral interface requirement. A user agent or an
+interoperable transport profile may use the source-IP URL, a DNSSEC-validated consent locator, a
+canonical sender host, or another authenticated binding. Page script never supplies the discovery
+URL.
+
+The current profiles use `https://<S>/.well-known/multicast-receive`, fetched from the source IP
+literal S (an IPv6 S in brackets), or an HTTPS URL named by a DNSSEC-validated locator in S's reverse
+zone. These are profiles, not requirements of the browser API:
 
 ```json
 {
@@ -249,7 +257,28 @@ The response must carry an `Access-Control-Allow-Origin` header naming the subsc
 For a direct source URL, removing a channel, all of its keys or the origin's CORS grant withdraws consent within one cache lifetime and 60 s: a live membership re-fetches the document when its clamped lifetime ends, with Fetch cache mode `reload`, so the user agent never answers that re-fetch from a copy it stored and sends `Cache-Control: no-cache`, which asks a cache on the path to validate with S (draft-ramadan-mboned-mcast-manifest-02 section 8.3, "Fetching the Document"), and closes with reason `"consent-withdrawn"` if the channel, its whole key set or the origin's grant is gone. Removing one `kid` while the channel keeps others is a key-set change, handled by the range re-check under "Epoch and key rotation", not a withdrawal. An expiry re-fetch that fails, or returns a document the user agent cannot use, leaves the group with reason `"network"` (the page may reopen), never `"consent-withdrawn"`. A re-fetch whose response passes TLS and the `iPAddress` SAN check but whose `Access-Control-Allow-Origin` no longer names the origin (missing, another origin, `null` or `*`) is not a failed re-fetch: the origin's grant is gone, and the membership closes with `"consent-withdrawn"`. A sender therefore keeps that header on its error responses, so that a server error reads as a failed re-fetch. Senders that need faster withdrawal publish a short `max-age`. A sender gives every response that carries the document a `max-age` of at most 86400 with `must-revalidate` and no `s-maxage` or directive that lets a cache serve it stale, or an unqualified `no-cache` (one naming no fields), or `no-store`, and counts a withdrawal as taking effect within 60 s plus the longest `max-age` it sent in the 24 h before: an open that the HTTP cache answers keeps the copy it got for 60 s at least. Because a 304 leaves a stored `Access-Control-Allow-Origin` in place, a sender that withdraws one origin's grant without changing the document also changes its validators, a new `ETag` and a later `Last-Modified` (draft-ramadan-mboned-mcast-manifest-02 section 8.3, "Fetching the Document").
 For a DNS-located document, the effective consent-document freshness deadline is the earlier of the HTTP cache deadline above and the expiry of the validated locator data, using the minimum remaining TTL across the validated locator record and any aliases it relies on. The user agent revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a missing, expired or DNSSEC-invalid locator removes the DNS-located consent and closes the membership with reason `"consent-withdrawn"`.
 
-The document format and the well-known URI are defined at the IETF (see "Normative homes"); the copy here is informative.
+The document format and the well-known URI are defined at the IETF (see "Normative homes"). The
+source-IP URL, IP-address SAN requirement, locator record, and CORS details in this subsection are
+informative transport profiles for the browser API. A named-host profile is valid only when its
+authenticated binding proves that the host is authorized for S and preserves the same origin and
+exact tuple checks.
+
+#### Consent discovery is a control-plane operation
+
+Consent discovery authorizes a membership. It is not the media data plane and must not become a
+single unbounded request path. A deployment profile SHOULD cache positive documents at the edge,
+rate-limit requests per origin and sender, reject unknown origins before constructing a full
+document, and enforce bounded response size and freshness. A profile SHOULD return a short denial
+for an origin or tuple that is not authorized, without revealing the sender's complete channel
+catalog. The user agent MUST still require exact requesting-origin authorization and exact
+`(S, G, port)` matching after any cache or gateway response. The port remains a separate tuple field;
+it is never inferred from the group address or omitted because the source is implicit.
+
+The source-IP endpoint is therefore a deployable profile, not an API choke point or a requirement
+that every implementation expose a large document. A future versioned profile may carry one channel
+per query, make the source implicit in an authenticated envelope, or use a compact integrity
+reference. Such a profile requires coordinated wire and user-agent changes and does not change the
+v1 tuple or origin authorization rules.
 
 Prior art. The per-origin grant is the CORS gate of DORMS (draft-ietf-mboned-dorms-08): section 2.3.5 RECOMMENDS that DORMS servers send `Access-Control-Allow-Origin`, and section 4.5 relies on it so that an unauthorized page cannot join an (S,G) the CORS headers do not permit ("code on the site (for example a malicious advertisement) could request subscriptions from many different (S,G)s"). DORMS 2.3.5 adds that "The use of '*' for allowed origins is NOT RECOMMENDED for publicly reachable DORMS servers"; this profile rejects a wildcard rather than discouraging it. The consent document moves that gate from a DNS-discovered RESTCONF host to the IP-identified source itself; DORMS 2.2 already lets a client that holds a trusted hostname skip the DNS step, and AMBI 2.1.1 admits equivalent metadata obtained by other means, so the two are mutually expressible and DORMS remains an optional mapping. draft-ietf-mboned-multicast-security-02 asks for exactly this in 2.7.3 (a CORS-like mechanism for cross-origin authorization of multicast channel sharing) and in 2.7.4 for explicit user approval in private browsing, which this proposal exceeds: off the record no grant is ever made, an open that would prompt stays pending without a prompt, as if the prompt were never answered, and any other open is denied at once as in a profile with no grant, so neither reveals the mode.
 
@@ -338,7 +367,16 @@ Three consents, each from the party that bears the cost. The user agent checks t
 
 For a DNS-located document, the user agent instead fetches the HTTPS URL named by the DNSSEC-validated locator in S's reverse zone, using an ordinary certificate for that DNS name; the locator-TTL rule above governs how long it may rely on that document.
 
-2. **Sender.** For a direct source URL, the user agent performs a Fetch-spec fetch of `https://<S>/.well-known/multicast-receive` with the document (or the worker's owner document) as client, mode `cors`, credentials omitted, redirect `error`, so the document's CSP `connect-src`, referrer policy, mixed-content rules, Local Network Access client security state and CORS apply exactly as they do to `fetch()` of the same URL from that document. This is the only unicast request addressed to a page-chosen IP literal (the AMT gateway's relay traffic goes only to the anycast relay discovery addresses of RFC 7450 section 7 and to relays that a DNSSEC-validated record in S's reverse zone, or a Relay Advertisement answering one of those, names); the risk delta against `fetch('https://<S>/...')` is nil, and the security table says so. The TLS certificate must contain an `iPAddress` SAN for S; Let's Encrypt issues IP address certificates in production (https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability: 160-hour lifetime; http-01 or tls-alpn-01 only, https://letsencrypt.org/2025/07/01/issuing-our-first-ip-address-certificate/). DNS selects only the AMT relay (the AMTRELAY record in S's reverse zone; see "AMT gateway: networks without native SSM"); for this direct-source path, the consent anchor remains the certificate for S's IP address, so no DNS answer is a security boundary for consent or authenticity. The reverse zone of S belongs to the holder of S's address block, which for a sender on its own address space is the party the consent anchor authenticates. For this direct-source path, the anchor is the source address and nothing else, and v1 accepts its limits: an anycast source must serve the consent document and an `iPAddress`-SAN certificate for S from every instance that answers S; a CDN front end can serve the fetch only if it presents S's IP certificate as its no-SNI default, since a client sends no server name for an IP literal (RFC 6066 forbids IP literals in SNI; RFC 9525 section 7.4); a source with a private address needs a certificate from a local or enterprise root (see "Local devices"); and the direct-source consent fetch loads S itself (one per open that the HTTP cache does not answer, plus each live membership's re-fetch at expiry). For the DNS-located path, consent is anchored in DNSSEC validation of the locator record and every alias followed in S's reverse zone. The `(S, G, port)` must match a listed channel exactly and the origin must be named in `Access-Control-Allow-Origin`. The user agent keeps no consent cache of its own: each open fetches through the document's loader, so the HTTP cache, partitioned by top-level site, is the only consent cache, and a live membership keeps the document it opened with until its lifetime, the `Cache-Control` `max-age` less the response's current age (clamped to 60 s minimum and 24 h maximum), ends, when it re-fetches with cache mode `reload` (see "Sender consent document" above).
+2. **Sender.** The current source-IP and DNS-located profiles are examples. The user agent discovers a
+consent resource through an authenticated transport profile and performs a Fetch-spec fetch with the
+document (or the worker's owner document) as client, mode `cors`, credentials omitted, and redirect
+`error`. The profile determines the resource location and its binding to S; page script cannot provide
+either. The document's CSP `connect-src`, referrer policy, mixed-content rules, Local Network Access
+client security state and CORS apply to that fetch. The response must name the subscribing origin and
+authorize the exact `(S, G, port)`. A profile must bound response size, duration and freshness and
+must not follow a redirect that loses the authenticated sender binding. The user agent keeps no
+consent cache of its own: each open uses the document loader, partitioned by top-level site, and a
+live membership re-fetches through the same profile when its bounded freshness lifetime ends.
 
 3. **Origin.** Permissions Policy `multicast-receive`, default allowlist `self`; third-party iframes need `allow="multicast-receive; local-network"`. A cross-origin frame's open uses Chrome's permission delegation: the prompt names the top-level origin and the grant is stored for it, while the consent fetch carries the frame's origin, so the sender's document must name the frame's origin. This is the "willingness" lane Mozilla described for sockets ("provide signals that indicate a willingness to interact with web sites using TCP or UDP", https://github.com/mozilla/standards-positions/issues/431) and the enterprise lane it called reasonable ("it seems reasonable to provide a way for the enterprise to list services that can be contacted", same thread).
 

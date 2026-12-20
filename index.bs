@@ -148,15 +148,20 @@ settings object. A worker MAY use an existing grant. An open from a worker MUST 
 or create a grant, and without an existing grant MUST reject <code>opened</code> with
 <code>NotAllowedError</code> at once, in every profile. Terminating the worker or discarding its
 global object MUST close its memberships.</li>
-<li>After permission succeeds, the user agent MUST fetch the sender consent resource over HTTPS and
-apply ordinary secure-context, CSP, CORS, and mixed-content checks. The response MUST authorize the
-requesting origin and the exact source, group, and port. A failed fetch, invalid certificate,
-failed authorization, or malformed consent document MUST reject <code>opened</code> with
-<code>NetworkError</code> without exposing the response body to script. A document that passed
-every check and names the origin, but lists no channel matching the exact source, group and port
-(or whose only matching channel has an unusable key set), MUST reject <code>opened</code> with
-<code>NotAllowedError</code>: the sender has named the origin, so the answer reveals nothing about
-a responder that did not consent.</li>
+<li>After permission succeeds, the user agent MUST discover and fetch a sender consent resource over
+an authenticated secure channel and apply ordinary secure-context, CSP, CORS, and mixed-content
+checks for that channel. The discovery mechanism is selected by the user agent or by an interoperable
+transport profile; it MUST NOT be supplied by page script. The response MUST authorize the requesting
+origin and the exact source, group, and port. Exact origin authorization is required; wildcard or
+<code>null</code> authorization is not sufficient. The user agent MUST enforce the profile's bounded
+response size and fetch duration, and MUST NOT expose the consent body to script. A failed discovery
+or fetch, invalid authentication, failed authorization, or malformed consent document MUST reject
+<code>opened</code> with <code>NetworkError</code>. A profile MUST NOT follow a redirect that loses the
+authenticated sender binding. A document that passed every check and names the origin, but lists no
+channel matching the exact source, group and port (or whose only matching channel has an unusable key
+set), MUST reject <code>opened</code> with <code>NotAllowedError</code>. A profile MAY use the source-IP
+<code>/.well-known/multicast-receive</code> resource, a canonical sender host, or another authenticated
+binding, but no profile may weaken the origin or tuple checks.</li>
 <li>The user agent MUST authenticate datagrams before delivering them to script. It MUST reject
 malformed manifests, unknown keys, invalid signatures, replayed sequence or epoch values, and
 unauthorized manifest rollovers. Authentication failure MUST cause a gap or a

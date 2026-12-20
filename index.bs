@@ -182,6 +182,26 @@ stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 errors.</li>
 </ol>
 
+<h3 id=consent-discovery-cache>Consent discovery and cache freshness</h3>
+
+A user agent MAY use DNS to locate a consent resource only through an authenticated transport
+profile. DNS <code>A</code>, <code>AAAA</code>, or <code>CNAME</code> resolution alone MUST NOT bind a
+consent host to the source address or authorize a channel. A DNS-located profile MUST validate the
+locator record and every alias used to reach its target with DNSSEC. An insecure, bogus,
+indeterminate, expired, or removed locator MUST be treated as no locator.
+
+The user agent MAY use DNS and HTTP caches for a DNS-located consent resource. The cached consent
+MUST remain usable only until the earlier of the HTTP freshness deadline and the minimum remaining
+TTL of the validated locator record and every alias used by the profile, after applying the
+profile's freshness bounds. The user agent MUST revalidate the locator before that deadline and
+MUST NOT use the cached consent after it. A changed locator, locator expiry or removal, or DNSSEC
+validation failure MUST invalidate the located consent and close an active membership with
+<code>consent-withdrawn</code>.
+
+Caching MUST NOT bypass the exact requesting-origin authorization or exact
+<code>(source, group, port)</code> match. The port is an independent tuple member even when the
+source address is implicit in the locator. Page script MUST NOT supply or override the locator.
+
 Note: <code>opened</code> can stay pending without limit: in any profile while the prompt waits for
 an answer, after the user dismisses it, or while the document is hidden, and in a private or
 ephemeral profile for as long as the

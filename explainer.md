@@ -75,6 +75,26 @@ None formal. The evidence is operational: Blockcast's extension and Isolated Web
 
 A page constructs a `MulticastReceiver` with three values: the group G, the source S and the destination port. The WebIDL is in the [appendix](#appendix-webidl); [index.bs](index.bs) carries the same text.
 
+### Cacheable DNS locator examples
+
+DNS can be cacheable without becoming the consent authority. The user agent still requires an
+authenticated, DNSSEC-validated locator profile, the exact page origin, and the exact `(S, G, port)`
+tuple. The effective lifetime of a cached consent document is the earlier of its HTTP freshness
+deadline and the validated locator's remaining TTL, including aliases.
+
+- **Direct source profile.** For `S = 198.51.100.7`, `G = 232.10.20.30`, and port `5004`, the
+  user agent can fetch `https://198.51.100.7/.well-known/multicast-receive` when the certificate
+  has an `iPAddress` SAN for `198.51.100.7`. A response with `Cache-Control: max-age=60` may be
+  cached for that bounded interval.
+- **DNSSEC locator profile.** A validated locator in S's reverse zone can name
+  `https://consent.example.net/mcast.json`. With a locator TTL of 300 seconds and
+  `Cache-Control: max-age=60`, the consent is usable for at most 60 seconds. A document that lists
+  port `5050` does not authorize an open for port `5004`.
+- **Rejected shortcuts.** An unsigned CNAME or A/AAAA answer, a page-provided consent URL, or a
+  cached document whose locator TTL has expired is not sufficient, even if the resulting HTTPS
+  request succeeds. A locator change, removal, or DNSSEC failure invalidates the cached consent and
+  closes an active membership with `consent-withdrawn`.
+
 An open runs in this order:
 
 1. **Arguments.** The constructor throws `TypeError` for a group outside the global SSM ranges (RFC 4607), a loopback or link-local source, a source and group of different address families, or a port below 1024. This happens before any permission or network step.

@@ -280,6 +280,14 @@ per query, make the source implicit in an authenticated envelope, or use a compa
 reference. Such a profile requires coordinated wire and user-agent changes and does not change the
 v1 tuple or origin authorization rules.
 
+DNS locator example. A DNSSEC-validated locator with a 300-second TTL may point S to
+`https://consent.example.net/mcast.json`; if that document has `Cache-Control: max-age=60`, the
+effective cache lifetime is 60 seconds. The user agent revalidates the locator before its TTL
+expires and discards the cached document when the locator changes, disappears, expires, or fails
+DNSSEC validation. An unsigned A, AAAA, or CNAME answer is only name resolution and cannot authorize
+S. The consent document still has to authorize the exact origin and `(S, G, port)` tuple, so a
+document listing port `5050` cannot authorize a request for port `5004`.
+
 Prior art. The per-origin grant is the CORS gate of DORMS (draft-ietf-mboned-dorms-08): section 2.3.5 RECOMMENDS that DORMS servers send `Access-Control-Allow-Origin`, and section 4.5 relies on it so that an unauthorized page cannot join an (S,G) the CORS headers do not permit ("code on the site (for example a malicious advertisement) could request subscriptions from many different (S,G)s"). DORMS 2.3.5 adds that "The use of '*' for allowed origins is NOT RECOMMENDED for publicly reachable DORMS servers"; this profile rejects a wildcard rather than discouraging it. The consent document moves that gate from a DNS-discovered RESTCONF host to the IP-identified source itself; DORMS 2.2 already lets a client that holds a trusted hostname skip the DNS step, and AMBI 2.1.1 admits equivalent metadata obtained by other means, so the two are mutually expressible and DORMS remains an optional mapping. draft-ietf-mboned-multicast-security-02 asks for exactly this in 2.7.3 (a CORS-like mechanism for cross-origin authorization of multicast channel sharing) and in 2.7.4 for explicit user approval in private browsing, which this proposal exceeds: off the record no grant is ever made, an open that would prompt stays pending without a prompt, as if the prompt were never answered, and any other open is denied at once as in a profile with no grant, so neither reveals the mode.
 
 #### Provisioning from CDN metadata

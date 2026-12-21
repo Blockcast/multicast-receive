@@ -147,16 +147,15 @@ VECTORS = [  # (id, description, record, kwargs, expected, how)
     ("N31", "Previous epoch after its grace period, mseq also at that epoch's replay floor",
      POS, {"current_epoch": 18, "highest_mseq": 65}, "epoch-below-current",
      "receiver state: epoch 18 current, grace period of 17 ended; highest verified mseq of epoch 17 is 65"),
-    ("N32", "mseq at the replay floor of an epoch that the record with mseq 0 closed",
-     POS, {"current_epoch": 17, "highest_mseq": 65, "closed_at": 0}, "mseq-below-replay-floor",
-     "receiver state: highest verified mseq 65; epoch 17 closed at mseq 0"),
+    # No vector orders the replay floor against the epoch end: the closing record (mseq c) passed the floor, so
+    # c + 64 > highest verified mseq, which no later record can raise, so an mseq after c is never below the floor.
 ]
-DATA_NEG = [  # (id, description, payload, port it arrives on, note)
+DATA_NEG = [  # (id, description, payload, port it arrives on, note, text after the digest)
     ("N15", "Data datagram: payload 0 with one bit flipped, against the verified record", flip(PAYLOADS[0], 0), PORT,
-     "Payload 0 of the appendix (0x11 repeated 1400 times) with octet 0 set to 0x10"),
+     "Payload 0 of the appendix (0x11 repeated 1400 times) with octet 0 set to 0x10", ""),
     ("N28", "Data datagram: payload 0 unchanged, arriving on port 5050, against the verified record of port 5004",
-     PAYLOADS[0], 5050, "Payload 0 of the appendix unchanged, hashed with the pseudoheader of the port it arrived on (5050). "
-     "A receiver that drops it earlier, because it arrived on a port other than the record's, is equally conformant"),
+     PAYLOADS[0], 5050, "Payload 0 of the appendix unchanged, hashed with the pseudoheader of the port it arrived on (5050)",
+     "A receiver that drops it earlier, because it arrived on a port other than the record's, is equally conformant."),
 ]
 
 
@@ -175,7 +174,7 @@ def render():
     for i, d, r, kw, exp, how in VECTORS:
         assert verdict(r, **kw) == exp, (i, verdict(r, **kw))
         rows.append((i, f"| {i} | {d} ({how}) | {exp or 'none: verified'} |"))
-    for i, d, p, port, _ in DATA_NEG:
+    for i, d, p, port, *_ in DATA_NEG:
         assert digest(p, port=port) not in DIG, i
         rows.append((i, f"| {i} | {d} | step 2: its digest is in no pending entry, so it is held and dropped at expiry, never admitted |"))
     out += [row for _, row in sorted(rows, key=lambda t: int(t[0][1:]))] + [""]
@@ -186,9 +185,9 @@ def render():
         h = r.hex()
         out += [h[j:j + 32] for j in range(0, len(h), 32)]
         out += ["~~~", ""]
-    for i, d, p, port, note in DATA_NEG:
+    for i, d, p, port, note, after in DATA_NEG:
         out += [f"## {i}: {d}", "", f"{note}; its sha-256 digest over the",
-                f"pseudoheader and payload is `{digest(p, port=port).hex()}`, not `{DIG[0].hex()}`.", ""]
+                f"pseudoheader and payload is `{digest(p, port=port).hex()}`, not `{DIG[0].hex()}`."] + ([after] if after else []) + [""]
     return "\n".join(out)
 
 
@@ -203,7 +202,7 @@ def render_json():
     rows = [{"id": i, "case": d, "record_hex": r.hex(), "receiver": {k: json_state(k, v) for k, v in kw.items()},
              "drop": exp} for i, d, r, kw, exp, how in VECTORS]
     rows += [{"id": i, "case": d, "datagram_hex": p.hex(), "port": port, "digest_hex": digest(p, port=port).hex(),
-              "drop": "step-2-no-pending-digest"} for i, d, p, port, _ in DATA_NEG]
+              "drop": "step-2-no-pending-digest"} for i, d, p, port, *_ in DATA_NEG]
     return json.dumps({"draft": "draft-ramadan-mboned-mcast-manifest", "proposed_for": "-03",
                        "clock": SENT, "pubkey_hex": PUB.public_bytes_raw().hex(), "vectors": rows}, indent=1) + "\n"
 

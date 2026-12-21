@@ -43,7 +43,6 @@ the highest verified mseq, or the mseq whose record set the epoch-end flag. Rows
 | N29 | Control: minEpoch 18 no longer applies once a record has verified (epoch 17 current) (receiver state; minEpoch 18) | none: verified |
 | N30 | epoch below minEpoch 18 and sent 8 s behind the clock (sent = 1792972792; receiver state) | epoch-below-floor |
 | N31 | Previous epoch after its grace period, mseq also at that epoch's replay floor (receiver state: epoch 18 current, grace period of 17 ended; highest verified mseq of epoch 17 is 65) | epoch-below-current |
-| N32 | mseq at the replay floor of an epoch that the record with mseq 0 closed (receiver state: highest verified mseq 65; epoch 17 closed at mseq 0) | mseq-below-replay-floor |
 
 Where two checks apply, the earlier one in the order of step 1 is named; a receiver that checks in that
 order reports the same cause. A record dropped here MUST NOT admit any datagram.
@@ -588,24 +587,6 @@ e2c1a942fe75cb6f8879f49d0b14a41f
 8306230d
 ~~~
 
-## N32: mseq at the replay floor of an epoch that the record with mseq 0 closed
-
-~~~
-4d484d32000000010000001100000000
-0000000100000000000003e800020100
-6ade9800fe68177dd329ee6fdd668cb4
-3ebdeb6d2e4c2ae351fd25050ab68dd9
-8af192147ead4d8be7d24e08d7075bba
-c8fbe7779ab3b8f1c47d3f8be4d2a514
-f2ec20696f7d9007e81b73c9f54aff8c
-2f66bd6e8956bfa7e001789b986c328f
-9ed78751b7bffcf63fc764c87438b55e
-521dccaf5e59177ae245aafe47fc1e15
-b77867958e07f6ef2fa45c1162735ab5
-e2c1a942fe75cb6f8879f49d0b14a41f
-8306230d
-~~~
-
 ## N15: Data datagram: payload 0 with one bit flipped, against the verified record
 
 Payload 0 of the appendix (0x11 repeated 1400 times) with octet 0 set to 0x10; its sha-256 digest over the
@@ -613,5 +594,6 @@ pseudoheader and payload is `a76c0c3e3c269f26e8ba05753a60f7150a355671480a1157745
 
 ## N28: Data datagram: payload 0 unchanged, arriving on port 5050, against the verified record of port 5004
 
-Payload 0 of the appendix unchanged, hashed with the pseudoheader of the port it arrived on (5050). A receiver that drops it earlier, because it arrived on a port other than the record's, is equally conformant; its sha-256 digest over the
+Payload 0 of the appendix unchanged, hashed with the pseudoheader of the port it arrived on (5050); its sha-256 digest over the
 pseudoheader and payload is `ae47f5889c889511dfbd6d5f11c5556a5ba8e38ee6c1c813e81e742c4b8eb73f`, not `7ead4d8be7d24e08d7075bbac8fbe7779ab3b8f1c47d3f8be4d2a514f2ec2069`.
+A receiver that drops it earlier, because it arrived on a port other than the record's, is equally conformant.

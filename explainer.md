@@ -104,8 +104,7 @@ An open runs in this order:
 2. **Policy and permission.** The user agent checks the API's multicast capability and any
 local-network capability required by the selected path. A user agent may combine these checks in
 one prompt or present separate prompts, but the result is origin-scoped, profile-scoped, revocable,
-accessible browser UI. A dedicated worker can use an existing grant but never creates a persistent
-grant by itself.
+accessible browser UI. The interface is exposed to `Window` only in this version.
 3. **Sender consent.** The user agent discovers a consent resource through an authenticated
 transport profile and fetches it as a CORS request with the page as client. CSP, mixed-content rules
 and Local Network Access apply as they do to that profile's fetch. The response must name the page's
@@ -168,7 +167,7 @@ liveButton.addEventListener('click', startLive);
 
 - `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
 - After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats these outcomes as its cue to fall back to unicast. Before the first authenticated datagram, the browser may use two seconds of silence to attempt AMT; after authenticated data arrives, silence alone does not close the native membership.
-- Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document or worker leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
+- Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
 
 ### Dependencies on non-stable features
 

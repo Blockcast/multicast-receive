@@ -156,8 +156,8 @@ consent URL, DNS owner name, resolver, relay or DNSSEC trust anchor. Every profi
 requesting origin exactly and the exact source, group, and port. Wildcard or <code>null</code>
 authorization is not sufficient, and no profile may weaken these checks. The source-IP profile
 ([[MCAST-MANIFEST]], section 8.3) fetches the sender consent document at the source-IP
-<code>/.well-known/multicast-receive</code> resource over an authenticated secure channel and applies
-ordinary secure-context, CSP, CORS, and mixed-content checks. For that profile the user agent MUST
+<code>/.well-known/multicast-receive</code> resource over an authenticated secure channel and, at open,
+applies ordinary secure-context, CSP, CORS, and mixed-content checks. For that profile the user agent MUST
 enforce a bounded response size and fetch duration, MUST NOT follow a redirect, and MUST NOT expose
 the consent body to script. A failed fetch, invalid authentication, failed authorization, or
 malformed consent document MUST reject <code>opened</code> with <code>NetworkError</code>. A document
@@ -184,8 +184,9 @@ Content Security Policy is applied to the fetch at open (step 3) and is not appl
 a policy never closes a live membership. The user agent MUST NOT apply the CORS check of [[FETCH]] to
 the re-fetch. It evaluates the response in this order, and the first rule that matches decides:
 <ol>
-<li>A transport or TLS failure, a failed authentication of the source address, or a fetch that
-exceeds the bound on its size or duration closes the membership with <code>network</code>.</li>
+<li>Until the end of the response headers, a transport or TLS failure, a failed authentication of
+the source address, or a fetch that exceeds the bound on its size or duration closes the membership
+with <code>network</code>.</li>
 <li>A redirect response (any 3xx status) or any other non-success status closes it with
 <code>network</code>; its <code>Access-Control-Allow-Origin</code> header is not read.</li>
 <li>On a success status the user agent reads the <code>Access-Control-Allow-Origin</code> header from
@@ -194,7 +195,8 @@ header-list <code>get</code> operation of [[FETCH]], which combines them, so the
 comparison with the serialization of the requesting origin is byte-for-byte, and a wildcard,
 <code>null</code> or missing value does not match. A header that does not match closes the membership
 with <code>consent-withdrawn</code>.</li>
-<li>The user agent then reads the body. A document the user agent cannot use as a whole closes the
+<li>The user agent then reads the body. A transport or TLS failure or a size or duration bound
+exceeded while it reads the body, or a document the user agent cannot use as a whole, closes the
 membership with <code>network</code>. A document that omits the channel or its whole key set, or in
 which the channel fails the profile's per-channel rules of this step (its key set, its timer, a
 duplicate (source, group, port) tuple or its <code>maxBitrate</code>), is treated as omitting the
@@ -231,9 +233,11 @@ stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 <code>closed</code> with the reason given here and MUST NOT expose implementation-specific socket
 errors. Loss of the operating-system membership, failure of every relay after the native group was
 left, a proxy or IP-handling change that rules out the relay, and a crash of the network service
-close with <code>network</code>. A trip of the bitrate or loss breaker, and a close because the link
-became metered and the membership is over the metered ceiling, close with
-<code>oversubscribed</code>. A trip of the loss breaker (sustained datagram loss) maps to <code>oversubscribed</code> and not to
+close with <code>network</code>. A trip of the bitrate (authenticated-rate) breaker or the loss
+breaker, and a close because the link became metered and the membership is over the metered
+ceiling, close with <code>oversubscribed</code>. The browser profile ([[MCAST-MANIFEST]], section
+8.4) defines both breakers and the metered ceilings; a user agent may lower those ceilings, alike on
+every device, but never raise them. A trip of the loss breaker (sustained datagram loss) maps to <code>oversubscribed</code> and not to
 <code>network</code> because sustained loss is a signal that the path cannot carry the offered rate, so a page that sees
 it can open again at a lower rendition; <code>network</code> is for a path or service that failed.</li>
 <li>Every close of a membership other than <code>close()</code> or a cancel of <code>readable</code>

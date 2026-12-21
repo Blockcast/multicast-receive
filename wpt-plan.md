@@ -16,12 +16,15 @@ authenticated receive service so that no test depends on public multicast routin
   dismissal outcomes per origin and profile.
 - An existing grant opens without another prompt. Revocation closes active receivers and prevents
   the next open. Private and ephemeral profiles do not persist or copy grants.
-- Permissions Policy and embedded-origin delegation are enforced. The interface is exposed to `Window` only.
+- Permissions Policy and embedded-origin delegation are enforced. The interface is exposed in
+  Window only; worker cases are future work.
 
 ## Consent, authentication, and lifecycle
 
-- Consent fetches enforce HTTPS, ordinary CSP/CORS/mixed-content checks, exact origin and channel
-  authorization, and the specified failure timing.
+- The consent fetch at open enforces HTTPS, ordinary CSP/CORS/mixed-content checks, exact origin and
+  channel authorization, and the specified failure timing. A re-fetch applies no `connect-src`, checks
+  `Access-Control-Allow-Origin` by exact comparison in place of CORS, and closes with the reason its
+  evaluation order gives.
 - Invalid signatures, unknown keys, replay, malformed manifests, stale `sent` values, and
   unauthorized rollovers deliver no datagram and produce the defined error or close reason.
 - Negative authorization cases. A consent document that passes TLS, CORS and parsing and names the

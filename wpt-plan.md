@@ -51,7 +51,7 @@ authenticated receive service so that no test depends on public multicast routin
 
 ## Resource and privacy behavior
 
-- Missing, zero, stale, conflicting, or unsigned `maxBitrate` rejects admission. A valid ceiling is
+- Missing, zero, stale, or conflicting `maxBitrate` rejects admission. A valid ceiling is
   not reported as an observed receive rate.
 - `ecn` and `receiveTime` use the specified values and timing coarsening. Diagnostics may expose
   path details to developer tools, while page script cannot select a relay or read its address.

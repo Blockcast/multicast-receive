@@ -175,7 +175,7 @@ liveButton.addEventListener('click', startLive);
 - **Local Network Access** (WICG). The proposal uses an abstract local-network capability for paths
   that need access to the local link. A user agent maps that capability to its platform permission
   model. The exact permission name and UI are not part of this proposal.
-- **draft-ramadan-mboned-mcast-manifest-02**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -01, so a WICG specification cannot yet cite that section normatively.
+- **draft-ramadan-mboned-mcast-manifest-02**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -02, so a WICG specification cannot yet cite that section normatively.
 
 RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.
 

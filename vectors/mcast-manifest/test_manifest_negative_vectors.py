@@ -3,13 +3,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-try:
-    import manifest_negative_vectors as m
-except ImportError:  # no `cryptography`
-    m = None
+import manifest_negative_vectors as m  # needs `cryptography`; without it this run fails rather than skips
 
 
-@unittest.skipIf(m is None, "cryptography not installed")
 class NegativeVectors(unittest.TestCase):
     def test_documents_are_current_and_every_verdict_holds(self):
         # render() asserts each vector's verdict against the reference checker

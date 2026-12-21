@@ -139,12 +139,24 @@ VECTORS = [  # (id, description, record, kwargs, expected, how)
      "signature", "signed_message uses G 232.10.20.31"),
     ("N27", "Signed for another streamId (0xAABBCCDE)", record(sid=SID + 1), {},
      "signature", "signed_message uses streamId 0xAABBCCDE"),
+    ("N29", "Control: minEpoch 18 no longer applies once a record has verified (epoch 17 current)",
+     POS, {"min_epoch": 18, "current_epoch": 17}, None, "receiver state; minEpoch 18"),
+    # Two checks apply; the earlier one in the order of step 1 is named.
+    ("N30", "epoch below minEpoch 18 and sent 8 s behind the clock",
+     record(sent=SENT - 8), {"min_epoch": 18}, "epoch-below-floor", "sent = 1792972792; receiver state"),
+    ("N31", "Previous epoch after its grace period, mseq also at that epoch's replay floor",
+     POS, {"current_epoch": 18, "highest_mseq": 65}, "epoch-below-current",
+     "receiver state: epoch 18 current, grace period of 17 ended; highest verified mseq of epoch 17 is 65"),
+    ("N32", "mseq at the replay floor of an epoch that the record with mseq 0 closed",
+     POS, {"current_epoch": 17, "highest_mseq": 65, "closed_at": 0}, "mseq-below-replay-floor",
+     "receiver state: highest verified mseq 65; epoch 17 closed at mseq 0"),
 ]
 DATA_NEG = [  # (id, description, payload, port it arrives on, note)
     ("N15", "Data datagram: payload 0 with one bit flipped, against the verified record", flip(PAYLOADS[0], 0), PORT,
      "Payload 0 of the appendix (0x11 repeated 1400 times) with octet 0 set to 0x10"),
     ("N28", "Data datagram: payload 0 unchanged, arriving on port 5050, against the verified record of port 5004",
-     PAYLOADS[0], 5050, "Payload 0 of the appendix unchanged, hashed with the pseudoheader of port 5050"),
+     PAYLOADS[0], 5050, "Payload 0 of the appendix unchanged, hashed with the pseudoheader of the port it arrived on (5050). "
+     "A receiver that drops it earlier, because it arrived on a port other than the record's, is equally conformant"),
 ]
 
 

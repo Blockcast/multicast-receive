@@ -62,6 +62,10 @@ a generic report for raw multicast.
   - the servers authoritative for S's reverse zone: the user's resolver and the time of the
     AMTRELAY query; for a type 3 AMTRELAY record, the server authoritative for the relay name: the
     user's resolver (or its EDNS Client Subnet) and when the user fell back to AMT;
+  - once a DNS-located consent profile is defined: the user's resolver, on-path observers where DNS
+    is unencrypted, and the servers authoritative for S's reverse zone learn S and the time of every
+    open and locator revalidation, independent of the AMT switch; the operator of the named consent
+    host learns the subscriber's IP address, Origin and S;
   - a tracker embedded under two granted top-level origins: from whether an open is declined
     against the shared per-network-context memory budget, whether other sites hold streams above a
     threshold; one embedded under at least three can signal between its own embeddings.
@@ -201,10 +205,12 @@ an unparsable literal, a group outside the global SSM ranges, a loopback, link-l
 excluded source, a source and group of different address families, or a port below 1024, before
 any permission, fetch or socket step ([Errors and timing]). From these values the user agent:
 
-- fetches the sender's consent document, at `https://<S>/.well-known/multicast-receive` or at the URL that a DNSSEC-validated record in S's reverse zone names, with the document as client, mode `cors`,
-  credentials omitted and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content
-  rules, Local Network Access and CORS apply as they do to `fetch()` of the same URL
-  ([Consent model] step 2);
+- discovers and fetches the consent resource required by an authenticated transport profile with the
+  document as client, mode `cors`, credentials omitted and redirect `error`, so CSP `connect-src`,
+  referrer policy, mixed-content rules, Local Network Access and CORS apply as they do to the
+  profile's fetch. The current profile uses `https://<S>/.well-known/multicast-receive`; a
+  DNS-located profile is not yet defined; page script cannot choose the endpoint, and the user agent
+  bounds response size, duration and freshness ([Consent model] step 2);
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps
   ([Security considerations], "Covert channel" row);
@@ -235,8 +241,9 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 - Every open requires the `local-network` permission policy and permission, whatever the source
   address ([Local Network Access]). The grant also gives the origin Local Network Access for fetch
   and subresources, which the prompt copy states ([Consent model] step 1).
-- The only unicast request to a page-chosen address is the consent fetch; "the risk delta against
-  `fetch('https://<S>/...')` is nil" ([Consent model] step 2).
+- The page chooses no unicast destination. The user agent performs only the bounded consent
+  discovery required by an authenticated profile; for the current source-IP profile, the risk delta
+  against `fetch('https://<S>/...')` is nil ([Consent model] step 2).
 - Other applications on the user's device: a native join makes the host accept every datagram S
   sends to G, on every UDP port. On Linux, ChromeOS and Android these reach any other local socket
   of that address family bound to the unspecified address on the destination port. macOS hands

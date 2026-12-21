@@ -182,8 +182,10 @@ advertisements and DNS-located relay records according to the AMT and DNSSEC req
 specification. Native and tunnel delivery MUST NOT be exposed as two simultaneous streams.</li>
 <li>Every new membership MUST hold its first delivery for a delay drawn uniformly at random from
 1 to 3 seconds after the join, whether or not the operating-system membership already existed.
-Datagrams that arrive during the hold are authenticated but MUST NOT be delivered, and count toward
-no breaker. On the first delivered authenticated datagram, the user agent MUST resolve
+Datagrams that arrive during the hold are authenticated and then dropped: a user agent MUST NOT
+deliver or buffer them, so no burst follows the hold, and they count toward no breaker. A datagram
+authenticated during the hold still counts as produced for the fallback deadline of step 5.
+<code>close()</code> during the hold ends it and leaves the membership. On the first delivered authenticated datagram, the user agent MUST resolve
 <code>opened</code> with a
 <code>ReadableStream</code>, the declared <code>maxBitrate</code>, and the integrity scheme. The
 stream MUST contain only authenticated datagrams. The user agent MUST coarsen
@@ -244,10 +246,12 @@ does.
 
 The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
 this draft. A user agent MUST verify the canonical signed bytes, key identity, the freshness
-window on each record's <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by [[MCAST-MANIFEST]], sections 7.3, 7.4, 7.8, 8.1 and 10.2. A user agent MUST also drop
-a manifest record whose <code>first_seq</code> + <code>count</code> − 1 exceeds 2<sup>53</sup> − 1.
+window on each record's <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by [[MCAST-MANIFEST]], sections 7.3, 7.4, 7.8, 8.1 and 10.2.
 Changing any of those rules requires a new integrity-scheme identifier. A user agent MUST fail
-closed when the profile is unavailable or its version is not understood.
+closed when the profile is unavailable or its version is not understood. Independently of the
+scheme, and so not part of its identifier, this specification requires a user agent to drop a
+manifest record whose <code>first_seq</code> + <code>count</code> − 1 exceeds 2<sup>53</sup> − 1,
+so that every exposed <code>sequence</code> is exact as a JavaScript Number.
 
 <h3 id=platform-conformance>Platform and implementation conformance</h3>
 

@@ -344,7 +344,7 @@ design-notes.md, [References](design-notes.md#references), has the full list.
 The same IDL is in [index.bs](index.bs). Script sees `_sequence` as `sequence`.
 
 ```webidl
-[Exposed=(Window,DedicatedWorker), SecureContext]
+[Exposed=Window, SecureContext]
 interface MulticastReceiver {
   constructor(MulticastReceiverOptions options);
   readonly attribute Promise<MulticastReceiverOpenInfo> opened;

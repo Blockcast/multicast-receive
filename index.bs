@@ -162,13 +162,17 @@ malformed consent document MUST reject <code>opened</code> with <code>NetworkErr
 that passed every check and names the origin, but lists no channel matching the exact source, group
 and port (or whose only matching channel has an unusable key set), MUST reject <code>opened</code>
 with <code>NotAllowedError</code>: the sender has named the origin, so the answer reveals nothing
-about a responder that did not consent. For the source-IP profile the consent document is fresh
-only for a bounded lifetime, and a live membership MUST fetch it again when that lifetime ends,
-without answering the fetch from a copy the user agent stored. A fetch that no longer lists the
-channel, its whole key set or a grant for the origin (the <code>Access-Control-Allow-Origin</code>
-response header no longer names the origin) MUST close the membership with
-<code>consent-withdrawn</code>. A fetch that fails, or returns a document the user agent cannot use,
-MUST close it with <code>network</code>. Any other profile defines its own authentication, freshness,
+about a responder that did not consent. For the source-IP profile the consent document is fresh for the lifetime given by the
+<code>Cache-Control</code> header of the response that carried it, clamped to a minimum of 60 seconds
+and a maximum of 24 hours. A live membership MUST fetch the document again when that lifetime ends,
+with the fetch cache mode <code>reload</code>: the user agent MUST NOT answer that fetch from a copy
+it stored, and MUST NOT revalidate a stored copy. It evaluates the <code>Access-Control-Allow-Origin</code>
+header on the internal response, so that a missing or different value is not a CORS network error.
+A successful response whose document omits the channel or its whole key set, or whose
+<code>Access-Control-Allow-Origin</code> header no longer names the origin, MUST close the
+membership with <code>consent-withdrawn</code>. A transport error, a non-success status, a fetch
+that exceeds the bound on its size or duration, or a document the user agent cannot use MUST close it
+with <code>network</code>. Any other profile defines its own authentication, freshness,
 error mapping and CSP treatment, and MUST meet the origin and tuple rules above.</li>
 <li>The user agent MUST authenticate datagrams before delivering them to script. It MUST reject
 malformed manifests, unknown keys, invalid signatures, replayed sequence or epoch values, and
@@ -191,12 +195,18 @@ errors. Loss of the operating-system membership, failure of every relay after th
 left, a proxy or IP-handling change that rules out the relay, and a crash of the network service
 close with <code>network</code>. A trip of the bitrate or loss breaker, and a close because the link
 became metered and the membership is over the metered ceiling, close with
-<code>oversubscribed</code>.</li>
+<code>oversubscribed</code>. Loss maps to <code>oversubscribed</code> and not to <code>network</code>
+because sustained loss is a signal that the path cannot carry the offered rate, so a page that sees
+it can open again at a lower rendition; <code>network</code> is for a path or service that failed.</li>
 <li>Every close of a membership other than <code>close()</code> or a cancel of <code>readable</code>
 MUST error <code>readable</code> with <code>NetworkError</code>; <code>close()</code> and a cancel
-close it normally. Cancelling <code>readable</code> MUST close the membership as
-<code>close()</code> does. When the open fails, <code>closed</code> MUST reject with the error that
-rejected <code>opened</code> and be marked handled. A document that is prerendered MUST NOT prompt,
+close it normally. A pending <code>read()</code> on <code>readable</code> that such a close errors
+rejects with <code>NetworkError</code>, and a <code>readable</code> that is already cancelled or
+closed is unchanged. Cancelling <code>readable</code> MUST close the membership as
+<code>close()</code> does. When the open fails for a reason other than <code>close()</code>,
+<code>closed</code> MUST reject with the error that rejected <code>opened</code> and be marked
+handled; a <code>close()</code> before <code>opened</code> settles rejects <code>opened</code> with
+<code>AbortError</code> and resolves <code>closed</code> with <code>closed</code>. A document that is prerendered MUST NOT prompt,
 fetch or join before activation. A document with a live membership MUST NOT enter the back/forward
 cache. While <code>readable</code> is locked or has a pending read, the receiver MUST NOT be garbage
 collected.</li>

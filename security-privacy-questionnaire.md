@@ -321,8 +321,8 @@ The design record treats these identifier risks:
 Off the record (Incognito and Guest), `permissions.query` returns "prompt", as in a profile with no
 grant. An open that would prompt shows no prompt and stays pending, as if the prompt were never
 answered, with that prompt's other effects on the page, such as leaving fullscreen; the page can
-still end it with `close()`. An open from a worker, or from a frame without
-transient activation, is denied at once, as in a profile with no grant. In a profile that keeps
+still end it with `close()`. An open from a frame without
+transient activation, where the user agent requires it, is denied at once, as in a profile with no grant. In a profile that keeps
 permissions, a dismissed prompt leaves the open pending in the same way, so a dismissal and an
 off-the-record profile look the same to the page; only Allow or Block shows that a profile keeps
 permissions. No grant or consent state is stored. Neither the permission state nor whether or when an open settles reveals private
@@ -361,7 +361,7 @@ page does not prompt, fetch or join before activation ([Errors and timing], "Lif
 
 ## 2.19. What happens when a document that uses your feature gets disconnected?
 
-Destroying the document, or ending the dedicated worker, closes its receivers, which leave their
+Destroying the document closes its receivers, which leave their
 groups ([Errors and timing], "Lifecycle").
 
 Not addressed in the design record yet: a document that is disconnected but not yet destroyed.

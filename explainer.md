@@ -63,7 +63,7 @@ The end-user need: receive a live one-to-many stream in a page the user simply n
 - Sending to a group, any-source multicast, TCP and unicast UDP. This proposal neither changes nor extends Direct Sockets.
 - Payload confidentiality. A stream delivered identically to every receiver has no per-receiver secret; an application that needs confidentiality encrypts at the application layer with keys fetched over HTTPS.
 - Loopback and link-local groups and sources.
-- Shared and service workers.
+- Shared and service workers, and dedicated workers: v1 exposes `MulticastReceiver` to Window only, and dedicated workers are future work.
 - A tuner API. A page cannot scan, tune, list services or name a frequency, and a broadcast whose sender has published no consent for the page's origin stays unreadable.
 - A general "sockets for the web" argument.
 
@@ -106,8 +106,7 @@ An open runs in this order:
 2. **Policy and permission.** The user agent checks the API's multicast capability and any
 local-network capability required by the selected path. A user agent may combine these checks in
 one prompt or present separate prompts, but the result is origin-scoped, profile-scoped, revocable,
-accessible browser UI. A dedicated worker can use an existing grant but never prompts and never
-creates a grant.
+accessible browser UI. v1 exposes `MulticastReceiver` to Window only; dedicated workers are future work.
 3. **Sender consent.** The user agent discovers a consent resource through an authenticated
 transport profile; page script cannot choose the endpoint. Whatever the profile, the response must
 name the page's origin, and a wildcard or `null` authorization is not consent. The resource must
@@ -123,7 +122,7 @@ draft-ramadan-mboned-mcast-manifest-02 (§8.2, §8.3 and §11.1).
 Once a DNS-located profile is defined (it is not yet), the user agent relies on a DNS-located document only until the earlier of the HTTP freshness deadline and the validated locator's TTL deadline, using the minimum TTL across the validated locator record and any aliases it relies on, and never past the earliest RRSIG expiration among them. A revalidated locator that names the same resource sets a new deadline without a new fetch. It revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a validated answer that removes the locator closes the membership with `"consent-withdrawn"`, and a locator that cannot be revalidated before that deadline closes it with `"network"`.
 4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-02 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
 5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-02 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-03 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
-6. **Delivery.** `opened` resolves with the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
+6. **Delivery.** `opened` resolves with the first delivered datagram, after the 1 to 3 s hold, and gives the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
 7. **Limits.** Caps on memberships per document and per site, a join budget, bitrate ceilings and two circuit breakers bound what a grant can cost. The ceilings and breakers are the browser profile in draft-ramadan-mboned-mcast-manifest-02 §8.4. A tripped breaker closes the membership with `"oversubscribed"`.
 
 The payload is the sender's UDP payload, unchanged, and the page brings its own decoder: RTP, ROUTE, NORM, MMT, or Media over QUIC objects protected by forward error correction (draft-ramadan-moq-fec-core-01 and draft-ramadan-moq-fec-multicast-01). `ecn` gives such a page a congestion signal without a generic return channel: draft-ramadan-moq-multicast-03 §5.1 says how a receiver treats a CE mark. For QUIC multicast, the user agent counts ECN codepoints on authenticated packets and sends cumulative counts in the profile's `MC_ACK`/`MC_ACK_ECN` frame over the authenticated unicast control connection (draft-jholland-quic-multicast-09 §10.6); this is profile traffic, not a page callback. A non-QUIC page may summarize marks to its own server.
@@ -169,9 +168,9 @@ liveButton.addEventListener('click', startLive);
 
 ### Errors and lifecycle
 
-- `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
-- After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats these outcomes as its cue to fall back to unicast. Before the first authenticated datagram, the browser may use two seconds of silence to attempt AMT; after authenticated data arrives, silence alone does not close the native membership.
-- Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document or worker leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
+- `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, as does an open where no path delivers a datagram by the fallback deadline (AMT is off, no anycast relay answers and no validated AMTRELAY record exists, a proxy or the WebRTC IP-handling policy rules out the relay, or the source is IPv6 and IPv6 AMT is unavailable); `opened` stays pending until the first delivered datagram, and no membership is left after a rejection, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
+- After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats these outcomes as its cue to fall back to unicast. After authenticated data arrives, silence alone does not close the native membership.
+- Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
 
 ### Dependencies on non-stable features
 
@@ -348,7 +347,7 @@ design-notes.md, [References](design-notes.md#references), has the full list.
 The same IDL is in [index.bs](index.bs). Script sees `_sequence` as `sequence`.
 
 ```webidl
-[Exposed=(Window,DedicatedWorker), SecureContext]
+[Exposed=Window, SecureContext]
 interface MulticastReceiver {
   constructor(MulticastReceiverOptions options);
   readonly attribute Promise<MulticastReceiverOpenInfo> opened;

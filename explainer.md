@@ -169,7 +169,7 @@ liveButton.addEventListener('click', startLive);
 ### Errors and lifecycle
 
 - `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, as does an open where no path delivers a datagram by the fallback deadline (AMT is off, no anycast relay answers and no validated AMTRELAY record exists, a proxy or the WebRTC IP-handling policy rules out the relay, or the source is IPv6 and IPv6 AMT is unavailable); `opened` stays pending until the first delivered datagram, and no membership is left after a rejection, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
-- After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats these outcomes as its cue to fall back to unicast. After authenticated data arrives, silence alone does not close the native membership.
+- After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats these outcomes as its cue to fall back to unicast. Before the first authenticated datagram, the browser may use two seconds of silence to attempt AMT; after authenticated data arrives, silence alone does not close the native membership.
 - Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
 
 ### Dependencies on non-stable features
@@ -177,7 +177,7 @@ liveButton.addEventListener('click', startLive);
 - **Local Network Access** (WICG). The proposal uses an abstract local-network capability for paths
   that need access to the local link. A user agent maps that capability to its platform permission
   model. The exact permission name and UI are not part of this proposal.
-- **draft-ramadan-mboned-mcast-manifest-02**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -01, so a WICG specification cannot yet cite that section normatively.
+- **draft-ramadan-mboned-mcast-manifest-02**, an individual Internet-Draft in MBONED. It defines the consent document, its well-known URI and the `manifest-ed25519-2` scheme, and no working group has adopted it. Its browser profile (§8.4) is informative in -02, so a WICG specification cannot yet cite that section normatively.
 
 RFC 4607 (SSM), RFC 7450 (AMT), RFC 8777 (DRIAD) and RFC 6040 are stable.
 

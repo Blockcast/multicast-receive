@@ -208,10 +208,11 @@ any permission, fetch or socket step ([Errors and timing]). From these values th
 
 - discovers the consent resource required by an authenticated transport profile; page script cannot
   choose the endpoint. For the source-IP profile, the current profile, it fetches
-  `https://<S>/.well-known/multicast-receive` with the document as client, mode `cors`, credentials
-  omitted and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content rules, Local
+  `https://<S>/.well-known/multicast-receive` at open with the document as client, mode `cors`, credentials
+  omitted, cache mode `reload` and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content rules, Local
   Network Access and CORS apply as they do to that fetch, and bounds response size, duration and
-  freshness. Any other profile defines its own authentication, freshness, error mapping and CSP
+  freshness. The re-fetch when that freshness ends, also with cache mode `reload`, applies no `connect-src`
+  and replaces the CORS check with an exact comparison of `Access-Control-Allow-Origin` with the page's origin. Any other profile defines its own authentication, freshness, error mapping and CSP
   treatment, and meets the same exact origin and `(S, G, port)` rules; a DNS-located profile is not
   yet defined ([Consent model] step 2);
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record

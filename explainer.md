@@ -112,9 +112,11 @@ transport profile; page script cannot choose the endpoint. Whatever the profile,
 name the page's origin, and a wildcard or `null` authorization is not consent. The resource must
 authorize the exact `(source, group, port)` tuple and list the channel's declared bitrate and signing
 keys. The source-IP profile, the one current profile, uses `https://<S>/.well-known/multicast-receive`
-and fetches it as a CORS request with the page as client, so CSP, mixed-content rules and Local
-Network Access apply as they do to that fetch. For that profile the user agent uses credentials
-omitted and redirect `error`, bounds response size and fetch duration, and never exposes the consent
+and fetches it at open as a CORS request with the page as client, so CSP, mixed-content rules and Local
+Network Access apply as they do to that fetch. The re-fetch that a live membership makes when the
+document's lifetime ends applies no CSP `connect-src` and replaces the CORS check with an exact
+comparison of `Access-Control-Allow-Origin` with the page's origin. For that profile the user agent uses credentials
+omitted, cache mode `reload` and redirect `error`, bounds response size and fetch duration, and never exposes the consent
 body to script. Any other profile defines its own authentication, freshness, error mapping and CSP
 treatment, and meets the same exact origin and `(source, group, port)` rules; a DNS-located profile is
 not yet defined. The consent document format is defined by

@@ -21,8 +21,10 @@ authenticated receive service so that no test depends on public multicast routin
 
 ## Consent, authentication, and lifecycle
 
-- Consent fetches enforce HTTPS, ordinary CSP/CORS/mixed-content checks, exact origin and channel
-  authorization, and the specified failure timing.
+- The consent fetch at open enforces HTTPS, ordinary CSP/CORS/mixed-content checks, exact origin and
+  channel authorization, and the specified failure timing. A re-fetch applies no `connect-src`, checks
+  `Access-Control-Allow-Origin` by exact comparison in place of CORS, and closes with the reason its
+  evaluation order gives.
 - Invalid signatures, unknown keys, replay, malformed manifests, stale `sent` values, and
   unauthorized rollovers deliver no datagram and produce the defined error or close reason.
 - Negative authorization cases. A consent document that passes TLS, CORS and parsing and names the

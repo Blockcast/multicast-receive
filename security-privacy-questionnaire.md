@@ -162,9 +162,10 @@ Yes:
 - Consent documents, only in the HTTP cache, which is partitioned by top-level site. The user agent
   keeps no consent cache of its own ([Consent model] step 2). For a direct source URL, the cache
   lifetime comes from the response's `Cache-Control`, clamped to 60 s minimum and 24 h maximum.
-  For a DNS-located document, the effective lifetime is the earlier of that HTTP deadline and the
-  validated locator's TTL deadline. The user agent revalidates the locator before the DNS deadline
-  and does not continue relying on the document after a locator change, withdrawal or failed DNSSEC
+  A DNS-located profile is not yet defined; once it is, the effective lifetime of its document is the earlier of that HTTP
+  deadline and the validated locator's TTL deadline, and never past the earliest RRSIG expiration. The user agent revalidates
+  the locator before the DNS deadline, treats a revalidated locator that names the same resource as a new deadline without a
+  fetch, and does not continue relying on the document after a locator change, withdrawal or failed DNSSEC
   validation ([Sender consent document]).
 
 Off the record (Incognito and Guest) no grant or consent state is stored ([Consent model] step 1).
@@ -205,12 +206,14 @@ an unparsable literal, a group outside the global SSM ranges, a loopback, link-l
 excluded source, a source and group of different address families, or a port below 1024, before
 any permission, fetch or socket step ([Errors and timing]). From these values the user agent:
 
-- discovers and fetches the consent resource required by an authenticated transport profile with the
-  document as client, mode `cors`, credentials omitted and redirect `error`, so CSP `connect-src`,
-  referrer policy, mixed-content rules, Local Network Access and CORS apply as they do to the
-  profile's fetch. The current profile uses `https://<S>/.well-known/multicast-receive`; a
-  DNS-located profile is not yet defined; page script cannot choose the endpoint, and the user agent
-  bounds response size, duration and freshness ([Consent model] step 2);
+- discovers the consent resource required by an authenticated transport profile; page script cannot
+  choose the endpoint. For the source-IP profile, the current profile, it fetches
+  `https://<S>/.well-known/multicast-receive` with the document as client, mode `cors`, credentials
+  omitted and redirect `error`, so CSP `connect-src`, referrer policy, mixed-content rules, Local
+  Network Access and CORS apply as they do to that fetch, and bounds response size, duration and
+  freshness. Any other profile defines its own authentication, freshness, error mapping and CSP
+  treatment, and meets the same exact origin and `(S, G, port)` rules; a DNS-located profile is not
+  yet defined ([Consent model] step 2);
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps
   ([Security considerations], "Covert channel" row);
@@ -238,8 +241,9 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
   source with a private address needs a certificate from such a root ([Motivating use cases],
   "Local devices"). Private sources are allowed; loopback and link-local sources are rejected
   ([Non-goals], [Errors and timing]).
-- Every open requires the `local-network` permission policy and permission, whatever the source
-  address ([Local Network Access]). The grant also gives the origin Local Network Access for fetch
+- The user agent requires the `local-network` capability where the selected path needs it. The
+  Chromium prototype requires the `local-network` permission policy and permission for every open,
+  whatever the source address ([Local Network Access]). The grant also gives the origin Local Network Access for fetch
   and subresources, which the prompt copy states ([Consent model] step 1).
 - The page chooses no unicast destination. The user agent performs only the bounded consent
   discovery required by an authenticated profile; for the current source-IP profile, the risk delta
@@ -272,8 +276,8 @@ payload is handed to the renderer "as a buffer the page parses in its own sandbo
 
 ## 2.12. Do features in this specification allow an origin some measure of control over a user agent’s native UI?
 
-The first open shows a permission prompt and needs transient activation, which the browser process
-checks. The design record proposes one grouped prompt for `multicast-receive` and `local-network`; the
+The first open shows a permission prompt, and a user agent may require transient activation for it
+(the Chromium prototype does, and its browser process checks it). The design record proposes one grouped prompt for `multicast-receive` and `local-network`; the
 exact strings belong to Chrome's UX writers ([Consent model] step 1). The browser also shows a persistent, browser-owned in-use indicator on desktop and mobile while a membership is active. It names the origin, channel state, and native/AMT path and provides revocation. Page content cannot control or imitate it.
 
 ## 2.13. What temporary identifiers do the features in this specification create or expose to the web?

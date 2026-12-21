@@ -11,7 +11,7 @@ contributions to the specification; see [LICENSE.md](LICENSE.md) and [CONTRIBUTI
 pages. The browser asks the user, checks that the sender published the channel for the page's
 origin, joins the group (through its own AMT gateway where the network has no multicast),
 authenticates every datagram against the sender's key, and hands the page a `ReadableStream` of
-authenticated payloads. A page cannot send through it or choose a destination, port or relay. It
+authenticated payloads. A page cannot send through it, choose a destination or relay, or receive on a port the sender did not publish for its origin. It
 needs no install, no Isolated Web App and no Direct Sockets.
 
 ## Contents

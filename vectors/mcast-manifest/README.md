@@ -12,4 +12,3 @@ upstream, copy these files into the draft source and keep the generator.
 Regenerate: `python3 manifest_negative_vectors.py --write-md mcast-manifest-03-negative-vectors.md --write-json vectors.json`
 Test: `python3 -m unittest test_manifest_negative_vectors`
 
-Drafted by an AI agent (Claude, Anthropic, Paperclip MulticastEngineer lane); a human reviews before use.

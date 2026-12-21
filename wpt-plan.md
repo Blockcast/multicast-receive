@@ -8,12 +8,15 @@ authenticated receive service so that no test depends on public multicast routin
 
 - Constructor rejects malformed, wrong-family, non-SSM, and out-of-range inputs before network
   activity.
+  Accepted groups are exactly 232.0.0.0/8 minus 232.0.0.0/24 and 232.128.0.0/24, and
+  ff3e::8000:0000 to ff3e::ffff:ffff; `localPort` outside 1024-65535 throws `TypeError`.
+- A new membership delivers nothing for 1 to 3 s after the join, warm or cold; datagrams in the hold
+  are dropped, not buffered, and `opened` resolves on the first datagram delivered after it.
 - A first open requests the multicast capability and records allow, allow-once, deny, and
   dismissal outcomes per origin and profile.
 - An existing grant opens without another prompt. Revocation closes active receivers and prevents
   the next open. Private and ephemeral profiles do not persist or copy grants.
-- Permissions Policy and embedded-origin delegation are enforced. A dedicated worker can reuse an
-  existing grant, cannot prompt, and closes its memberships when terminated.
+- Permissions Policy and embedded-origin delegation are enforced. The interface is exposed to `Window` only.
 
 ## Consent, authentication, and lifecycle
 
@@ -38,7 +41,7 @@ authenticated receive service so that no test depends on public multicast routin
 - A membership whose records stop, or whose records carry only a stale `sent`, delivers no datagram
   once the freshness window passes.
 - `opened`, `closed`, `close()`, stream cancellation, navigation, back-forward cache eviction, and
-  document or worker termination follow the specified ordering and idempotence rules.
+  document termination follow the specified ordering and idempotence rules.
 
 ## Transport and families
 
@@ -51,7 +54,7 @@ authenticated receive service so that no test depends on public multicast routin
 
 ## Resource and privacy behavior
 
-- Missing, zero, stale, conflicting, or unsigned `maxBitrate` rejects admission. A valid ceiling is
+- Missing, zero, stale, or conflicting `maxBitrate` rejects admission. A valid ceiling is
   not reported as an observed receive rate.
 - `ecn` and `receiveTime` use the specified values and timing coarsening. Diagnostics may expose
   path details to developer tools, while page script cannot select a relay or read its address.

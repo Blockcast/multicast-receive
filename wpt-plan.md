@@ -12,8 +12,8 @@ authenticated receive service so that no test depends on public multicast routin
   dismissal outcomes per origin and profile.
 - An existing grant opens without another prompt. Revocation closes active receivers and prevents
   the next open. Private and ephemeral profiles do not persist or copy grants.
-- Permissions Policy and embedded-origin delegation are enforced. A dedicated worker can reuse an
-  existing grant, cannot prompt, and closes its memberships when terminated.
+- Permissions Policy and embedded-origin delegation are enforced. The interface is exposed in
+  Window only; worker cases are future work.
 
 ## Consent, authentication, and lifecycle
 
@@ -38,7 +38,7 @@ authenticated receive service so that no test depends on public multicast routin
 - A membership whose records stop, or whose records carry only a stale `sent`, delivers no datagram
   once the freshness window passes.
 - `opened`, `closed`, `close()`, stream cancellation, navigation, back-forward cache eviction, and
-  document or worker termination follow the specified ordering and idempotence rules.
+  document termination follow the specified ordering and idempotence rules.
 
 ## Transport and families
 

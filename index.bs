@@ -165,22 +165,42 @@ that passed every check and names the origin, but lists no channel matching the 
 and port (or whose only matching channel is unusable under the profile's per-channel rules: its
 key set, its timer, a duplicate (source, group, port) tuple or its <code>maxBitrate</code>), MUST reject <code>opened</code>
 with <code>NotAllowedError</code>: the sender has named the origin, so the answer reveals nothing
-about a responder that did not consent. For the source-IP profile the consent document is fresh
-for a lifetime taken from the <code>max-age</code> directive of the <code>Cache-Control</code> header
-of the response that carried it, less its <code>Age</code>. A response with no <code>max-age</code>,
-or with <code>no-store</code>, <code>no-cache</code> or a non-positive remaining lifetime, has a
-lifetime of 60 seconds. The lifetime is then clamped to a minimum of 60 seconds and a maximum of
-24 hours. A live membership MUST fetch the document again when that lifetime ends. The re-fetch is a
-user-agent-internal fetch with the fetch cache mode <code>reload</code>: the user agent MUST NOT
-answer it from a copy it stored, and MUST NOT revalidate a stored copy. It does not apply the CORS
-check of Fetch to the response. Instead the user agent compares the
-<code>Access-Control-Allow-Origin</code> header of the response with the serialized origin of the
-document, exactly and without a wildcard, as this step specifies. A successful response whose
-document omits the channel or its whole key set, or whose
-<code>Access-Control-Allow-Origin</code> header is missing or no longer names the origin, MUST close
-the membership with <code>consent-withdrawn</code>. A transport error, a non-success status, a fetch
-that exceeds the bound on its size or duration, or a document the user agent cannot use MUST close it
-with <code>network</code>. Any other profile defines its own authentication, freshness,
+about a responder that did not consent. For the source-IP profile the fetch of the consent document,
+at open and at every re-fetch, uses the fetch cache mode <code>reload</code>, so that no user agent
+answers it from its HTTP cache. The consent document is fresh for a lifetime taken from the
+<code>max-age</code> directive of the <code>Cache-Control</code> header of the response that carried
+it, less the response's current age ([[RFC9111]], section 4.2.3), counted from the response time.
+Directives and <code>Age</code> are parsed as [[RFC9111]] specifies. A response with no
+<code>max-age</code>, a <code>max-age</code> that is not a non-negative integer or that appears more
+than once, a <code>no-store</code> directive, an unqualified <code>no-cache</code> directive (one
+naming no fields), or a non-positive remaining lifetime has a lifetime of 60 seconds. The lifetime is
+then clamped to a minimum of 60 seconds and a maximum of 24 hours. A live membership MUST fetch the
+document again when that lifetime ends. The re-fetch is a user-agent-internal fetch with the cache
+mode <code>reload</code>, which the user agent MUST NOT answer from, or revalidate against, a copy it
+stored. It sends the header <code>Origin</code> with the serialization of the requesting origin (the
+relevant settings object's origin), uses the credentials mode "omit" and the redirect mode "error",
+and uses the same network partition key as the open. The <code>connect-src</code> directive of the
+Content Security Policy is applied to the fetch at open (step 3) and is not applied to a re-fetch, so
+a policy never closes a live membership. The user agent MUST NOT apply the CORS check of [[FETCH]] to
+the re-fetch. It evaluates the response in this order, and the first rule that matches decides:
+<ol>
+<li>A transport or TLS failure, a failed authentication of the source address, or a fetch that
+exceeds the bound on its size or duration closes the membership with <code>network</code>.</li>
+<li>A redirect response (any 3xx status) or any other non-success status closes it with
+<code>network</code>; its <code>Access-Control-Allow-Origin</code> header is not read.</li>
+<li>On a success status the user agent reads the <code>Access-Control-Allow-Origin</code> header from
+the internal (unfiltered) response, before it reads the body. Multiple values are read with the
+header-list <code>get</code> operation of [[FETCH]], which combines them, so they never match. The
+comparison with the serialization of the requesting origin is byte-for-byte, and a wildcard,
+<code>null</code> or missing value does not match. A header that does not match closes the membership
+with <code>consent-withdrawn</code>.</li>
+<li>The user agent then reads the body. A document the user agent cannot use as a whole closes the
+membership with <code>network</code>. A document that omits the channel or its whole key set, or in
+which the channel fails the profile's per-channel rules of this step (its key set, its timer, a
+duplicate (source, group, port) tuple or its <code>maxBitrate</code>), is treated as omitting the
+channel and closes the membership with <code>consent-withdrawn</code>.</li>
+</ol>
+Any other profile defines its own authentication, freshness,
 error mapping and CSP treatment, and MUST meet the origin and tuple rules above.
 A <code>NetworkError</code> rejection of <code>opened</code> under this step, step 5 or the CSP
 pre-check of step 2 MUST NOT occur earlier than 2 seconds after step 1 queues steps 2 to 6,

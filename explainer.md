@@ -32,7 +32,7 @@ The specification draft is [index.bs](index.bs). [design-notes.md](design-notes.
 
 `MulticastReceiver` lets an ordinary HTTPS page receive a source-specific multicast (SSM) stream: the datagrams that one source address S sends to one group address G (RFC 4607). The browser does the work: it asks the user, checks that the sender published the channel for this origin, joins the group (through its own AMT tunnel where the network has no multicast), authenticates every datagram against the sender's key, and hands the page a `ReadableStream` of authenticated payloads.
 
-It is not a socket, and it is not an Isolated Web App feature. A page cannot send a byte through it, cannot choose a destination, port, relay, or consent endpoint, and never sees a datagram the named sender did not sign. The user agent performs only the bounded consent discovery required by an authenticated transport profile. It needs no install, no Direct Sockets and no isolated context: it is exposed to secure contexts as W3C Secure Contexts defines them, which means any page served over HTTPS.
+It is not a socket, and it is not an Isolated Web App feature. A page cannot send a byte through it, cannot choose a destination, relay, or consent endpoint, cannot receive on a port the sender did not publish for its origin, and never sees a datagram the named sender did not sign. The user agent performs only the bounded consent discovery required by an authenticated transport profile. It needs no install, no Direct Sockets and no isolated context: it is exposed to secure contexts as W3C Secure Contexts defines them, which means any page served over HTTPS.
 
 ### Implementation status
 
@@ -63,7 +63,7 @@ The end-user need: receive a live one-to-many stream in a page the user simply n
 - Sending to a group, any-source multicast, TCP and unicast UDP. This proposal neither changes nor extends Direct Sockets.
 - Payload confidentiality. A stream delivered identically to every receiver has no per-receiver secret; an application that needs confidentiality encrypts at the application layer with keys fetched over HTTPS.
 - Loopback and link-local groups and sources.
-- Shared and service workers.
+- Shared and service workers, and dedicated workers: v1 exposes `MulticastReceiver` to Window only, and dedicated workers are future work.
 - A tuner API. A page cannot scan, tune, list services or name a frequency, and a broadcast whose sender has published no consent for the page's origin stays unreadable.
 - A general "sockets for the web" argument.
 
@@ -75,12 +75,14 @@ None formal. The evidence is operational: Blockcast's extension and Isolated Web
 
 A page constructs a `MulticastReceiver` with three values: the group G, the source S and the destination port. The WebIDL is in the [appendix](#appendix-webidl); [index.bs](index.bs) carries the same text.
 
-### Cacheable DNS locator examples
+### Consent caching examples
 
 An unauthenticated DNS answer is never consent, and any DNS data that a consent profile relies on
 must be DNSSEC-validated. Whatever the profile, the user agent requires the exact page origin and the
-exact `(S, G, port)` tuple. For a DNS-located document, the effective lifetime is the earlier of its
-HTTP freshness deadline and the validated locator's remaining TTL, including aliases.
+exact `(S, G, port)` tuple. A DNS-located profile is not yet defined; once it is, the effective lifetime of its document is the
+earlier of its HTTP freshness deadline and the validated locator's remaining TTL, including aliases,
+and never past the earliest RRSIG expiration among them. A revalidated locator that names the same
+resource sets a new deadline without a new fetch.
 
 - **Direct source profile.** For `S = 198.51.100.7`, `G = 232.10.20.30`, and port `5004`, the
   user agent can fetch `https://198.51.100.7/.well-known/multicast-receive` when the certificate
@@ -104,22 +106,23 @@ An open runs in this order:
 2. **Policy and permission.** The user agent checks the API's multicast capability and any
 local-network capability required by the selected path. A user agent may combine these checks in
 one prompt or present separate prompts, but the result is origin-scoped, profile-scoped, revocable,
-accessible browser UI. The interface is exposed to `Window` only in this version.
+accessible browser UI. v1 exposes `MulticastReceiver` to Window only; dedicated workers are future work.
 3. **Sender consent.** The user agent discovers a consent resource through an authenticated
-transport profile and fetches it as a CORS request with the page as client. CSP, mixed-content rules
-and Local Network Access apply as they do to that profile's fetch. The response must name the page's
-origin, and a wildcard or `null` authorization is not consent. The resource must authorize the exact
-`(source, group, port)` tuple and list the channel's declared bitrate and signing keys. The current
-manifest profile uses `https://<S>/.well-known/multicast-receive`; a DNS-located profile is not yet
-defined. Other authenticated profiles may bind a
-canonical host or another resource to S; page script cannot choose the endpoint. The user agent
-uses credentials omitted and redirect `error`, bounds response size, fetch duration and freshness,
-and never exposes the consent body to script. The consent document format is defined by
+transport profile; page script cannot choose the endpoint. Whatever the profile, the response must
+name the page's origin, and a wildcard or `null` authorization is not consent. The resource must
+authorize the exact `(source, group, port)` tuple and list the channel's declared bitrate and signing
+keys. The source-IP profile, the one current profile, uses `https://<S>/.well-known/multicast-receive`
+and fetches it as a CORS request with the page as client, so CSP, mixed-content rules and Local
+Network Access apply as they do to that fetch. For that profile the user agent uses credentials
+omitted and redirect `error`, bounds response size and fetch duration, and never exposes the consent
+body to script. Any other profile defines its own authentication, freshness, error mapping and CSP
+treatment, and meets the same exact origin and `(source, group, port)` rules; a DNS-located profile is
+not yet defined. The consent document format is defined by
 draft-ramadan-mboned-mcast-manifest-02 (§8.2, §8.3 and §11.1).
-For a DNS-located document, the user agent relies on it only until the earlier of the HTTP freshness deadline and the validated locator's TTL deadline, using the minimum TTL across the validated locator record and any aliases it relies on. It revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a validated answer that removes the locator closes the membership with `"consent-withdrawn"`, and a locator that cannot be revalidated before that deadline closes it with `"network"`.
+Once a DNS-located profile is defined (it is not yet), the user agent relies on a DNS-located document only until the earlier of the HTTP freshness deadline and the validated locator's TTL deadline, using the minimum TTL across the validated locator record and any aliases it relies on, and never past the earliest RRSIG expiration among them. A revalidated locator that names the same resource sets a new deadline without a new fetch. It revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a validated answer that removes the locator closes the membership with `"consent-withdrawn"`, and a locator that cannot be revalidated before that deadline closes it with `"network"`.
 4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-02 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
 5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-02 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-03 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
-6. **Delivery.** `opened` resolves with the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
+6. **Delivery.** `opened` resolves with the first delivered datagram, after the 1 to 3 s hold, and gives the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
 7. **Limits.** Caps on memberships per document and per site, a join budget, bitrate ceilings and two circuit breakers bound what a grant can cost. The ceilings and breakers are the browser profile in draft-ramadan-mboned-mcast-manifest-02 §8.4. A tripped breaker closes the membership with `"oversubscribed"`.
 
 The payload is the sender's UDP payload, unchanged, and the page brings its own decoder: RTP, ROUTE, NORM, MMT, or Media over QUIC objects protected by forward error correction (draft-ramadan-moq-fec-core-01 and draft-ramadan-moq-fec-multicast-01). `ecn` gives such a page a congestion signal without a generic return channel: draft-ramadan-moq-multicast-03 §5.1 says how a receiver treats a CE mark. For QUIC multicast, the user agent counts ECN codepoints on authenticated packets and sends cumulative counts in the profile's `MC_ACK`/`MC_ACK_ECN` frame over the authenticated unicast control connection (draft-jholland-quic-multicast-09 §10.6); this is profile traffic, not a page callback. A non-QUIC page may summarize marks to its own server.
@@ -165,7 +168,7 @@ liveButton.addEventListener('click', startLive);
 
 ### Errors and lifecycle
 
-- `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
+- `opened` rejects with `NotAllowedError` for permission, policy, limits, the feature switched off, or no matching channel in a document that names the origin. Every consent-fetch failure (a CORS refusal or CSP block included) and every bind or join failure rejects with `NetworkError`, never earlier than 2 s after the consent fetch starts, as does an open where no path delivers a datagram by the fallback deadline (AMT is off, no anycast relay answers and no validated AMTRELAY record exists, a proxy or the WebRTC IP-handling policy rules out the relay, or the source is IPv6 and IPv6 AMT is unavailable); `opened` stays pending until the first delivered datagram, and no membership is left after a rejection, so a page learns no more about a host that did not consent than `fetch()` of the same URL tells it. `close()` before the open settles rejects `opened` with `AbortError`.
 - After a successful open, `closed` resolves (never rejects) with a reason: `"closed"` after `close()`; `"oversubscribed"` when a breaker trips or a metered link puts the membership over its ceiling; `"consent-withdrawn"` when the user revokes the permission or the sender's re-fetched document drops the channel or the origin; `"network"` when the membership is lost. A page treats these outcomes as its cue to fall back to unicast. Before the first authenticated datagram, the browser may use two seconds of silence to attempt AMT; after authenticated data arrives, silence alone does not close the native membership.
 - Cancelling `readable` closes the membership. A prerendered page does not prompt, fetch or join before activation. Destroying the document leaves the group. The full rules are in design-notes.md, [Errors and timing](design-notes.md#errors-and-timing).
 
@@ -255,7 +258,7 @@ request multicast.
 
 The browser judges the native path only by authenticated datagrams, against what the sender's signed manifests account for. `maxBitrate` is an admission ceiling, not an expected receive rate, and plays no part. Two seconds of silence before the first authenticated datagram starts an AMT attempt. After authenticated data has arrived, silence alone never changes path. Proposed, and not in the prototype yet: sustained loss against the manifests on the native path, the form that poor Wi-Fi multicast delivery takes (RFC 9119 §3.1.1), starts an AMT attempt beside the native join after a random delay (RFC 8777 §3.3.4.2), at a threshold below the loss breaker's; the membership moves once the tunnel delivers, and stays native if no relay answers. A path change restarts the loss breaker's count, so the breaker applies to whichever path is in use. A CE mark is a rate signal, not a path signal: the page reads `ecn` on every datagram and steps down a rung, a QUIC multicast sender learns cumulative ECN counts through `MC_ACK`/`MC_ACK_ECN` (draft-jholland-quic-multicast-09 §10.6), and the browser adds no generic report of its own.
 
-Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which need no DNS query and reach the nearest relay that advertises them. If none answers, or the one that answers delivers nothing from the sender, it uses the relay record in the sender's reverse DNS zone (RFC 8777), and only when DNSSEC validates it: the browser validates the record itself, or relies on a resolver that its vendor lists as validating, over an authenticated channel (RFC 4035 §4.9.3). An insecure, bogus or indeterminate answer is treated as no record. DNSSEC keeps a forged DNS answer from naming a relay; it does not authenticate a relay that answers the anycast address. No relay is trusted for more than carriage, because the sender's certificate and signed manifests authenticate every datagram. A page cannot name a relay or a resolver.
+Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which need no DNS query and reach the nearest relay that advertises them. If none answers, or the one that answers delivers nothing from the sender, it uses the relay record in the sender's reverse DNS zone (RFC 8777), and only when DNSSEC validates it: the browser validates the record itself, or relies on a resolver that its vendor lists as validating, over an authenticated channel (RFC 4035 §4.9.3). An insecure, bogus or indeterminate answer is treated as no record. DNSSEC keeps a forged DNS answer from naming a relay; it does not authenticate a relay that answers the anycast address. No relay is trusted for more than carriage, because the consent profile's authentication (today, the certificate for S's IP address) and the signed manifests authenticate every datagram. A page cannot name a relay or a resolver.
 
 ## Accessibility, Internationalization, Privacy, and Security Considerations
 
@@ -264,7 +267,7 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 **Security.**
 
 - The page cannot send. Apart from the consent fetch, bounded as `fetch()` of the same URL is, it causes no packet to a host it chose: the user agent's other traffic is IGMP or MLD reports on the local link and, on the AMT path, RFC 7450 messages to the anycast relay discovery addresses (RFC 7450 §7), to a relay that a DNSSEC-validated record in S's reverse zone names, and to the address in the Relay Advertisement that answers. SSRF, cross-protocol attacks and DNS rebinding need a page-chosen destination, and there is none.
-- No injected byte reaches script. Every delivered datagram matches the sender's signature under a key fetched over HTTPS from a certificate for S's address.
+- No injected byte reaches script. Every delivered datagram matches the sender's signature under a key obtained through the consent profile's authentication (today, the certificate for S's IP address).
 - The user agent authenticates before it interprets any variable-length structure in a datagram, and the page parses the payload in its own sandbox.
 - An injector who reaches the group can cause gaps but cannot add data.
 
@@ -282,9 +285,9 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 
 1. **Who receives a channel is visible.** Joins name a channel, which is finer than DNS or SNI exposure, and v1 has no encrypted form of them. AMT over QUIC, presented in MBONED at IETF 126, would encrypt the AMT leg but is not yet an Internet-Draft.
 2. **The prompt.** Martin Thomson called the Local Network Access prompt "almost exactly the wrong thing to be asking people to decide" (w3ctag/design-reviews#1116). This prompt carries that grant, so the critique applies. Its multicast half asks only about the user's own bandwidth and CPU. Whether a better consent model exists is open.
-3. **Is global SSM "local"?** Every open requires `local-network`, which over-asks for public sources and also gives the origin Local Network Access for fetches. The LNA owners decide this in WICG/local-network-access#6.
+3. **Is global SSM "local"?** The user agent requires `local-network` only where the selected path needs it. Treating global SSM as local would over-ask for public sources and would also give the origin Local Network Access for fetches. The LNA owners decide this in WICG/local-network-access#6.
 4. **Other applications on the same host.** A native join makes the operating system accept everything S sends to G, on every port, and on Linux, ChromeOS and Android another local socket bound to that port receives it too. The browser cannot filter for other applications.
-5. **Sender deployability.** A direct source URL needs a certificate for S's IP address (Let's Encrypt issues them); a DNS-located document needs an ordinary certificate for the locator's DNS name. Both forms must sign every flow. Anycast, CDN and cloud source addresses, which often cannot publish AMTRELAY records in their reverse zone, are harder to serve.
+5. **Sender deployability.** A direct source URL needs a certificate for S's IP address (Let's Encrypt issues them). Once a DNS-located profile is defined (it is not yet), its document would need an ordinary certificate for the locator's DNS name. Every flow must be signed. Anycast, CDN and cloud source addresses, which often cannot publish AMTRELAY records in their reverse zone, are harder to serve.
 6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. A relay is found by anycast discovery, which reaches the nearest relay that advertises the RFC 7450 §7 addresses, or through an AMTRELAY record that DNSSEC validates; a sender whose reverse zone is unsigned, or a browser that cannot validate, gets no DNS-located relay, and the page falls back to unicast. A forged DNS answer is never used; a forged Relay Advertisement or a hostile anycast relay can carry or drop a stream, and no relay can inject into one.
 7. **Shared airtime.** On Wi-Fi a membership uses airtime that other devices share. The ceilings and the loss breaker bound this but do not remove it.
 8. **Implementer interest.** No engine has signalled support, and Chromium declined the earlier design in 2021.
@@ -367,7 +370,7 @@ dictionary MulticastReceiverOptions {
   required DOMString groupAddress;
   // IP literal of S, without a zone identifier; a loopback or link-local source (0.0.0.0 and :: included),
   // a multicast, limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped source, or one of another address family than
-  // groupAddress throws TypeError; every open needs "local-network"
+  // groupAddress throws TypeError; every open may also need a user-agent local-network capability
   required DOMString sourceAddress;
   // destination port of the group traffic (the port this profile binds);
   // named as in UDPSocket bound mode

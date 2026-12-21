@@ -16,7 +16,8 @@ authenticated receive service so that no test depends on public multicast routin
   dismissal outcomes per origin and profile.
 - An existing grant opens without another prompt. Revocation closes active receivers and prevents
   the next open. Private and ephemeral profiles do not persist or copy grants.
-- Permissions Policy and embedded-origin delegation are enforced. The interface is exposed to `Window` only.
+- Permissions Policy and embedded-origin delegation are enforced. The interface is exposed in
+  Window only; worker cases are future work.
 
 ## Consent, authentication, and lifecycle
 

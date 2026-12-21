@@ -62,6 +62,10 @@ a generic report for raw multicast.
   - the servers authoritative for S's reverse zone: the user's resolver and the time of the
     AMTRELAY query; for a type 3 AMTRELAY record, the server authoritative for the relay name: the
     user's resolver (or its EDNS Client Subnet) and when the user fell back to AMT;
+  - once a DNS-located consent profile is defined: the user's resolver, on-path observers where DNS
+    is unencrypted, and the servers authoritative for S's reverse zone learn S and the time of every
+    open and locator revalidation, independent of the AMT switch; the operator of the named consent
+    host learns the subscriber's IP address, Origin and S;
   - a tracker embedded under two granted top-level origins: from whether an open is declined
     against the shared per-network-context memory budget, whether other sites hold streams above a
     threshold; one embedded under at least three can signal between its own embeddings.
@@ -204,8 +208,8 @@ any permission, fetch or socket step ([Errors and timing]). From these values th
 - discovers and fetches the consent resource required by an authenticated transport profile with the
   document as client, mode `cors`, credentials omitted and redirect `error`, so CSP `connect-src`,
   referrer policy, mixed-content rules, Local Network Access and CORS apply as they do to the
-  profile's fetch. The current profiles use `https://<S>/.well-known/multicast-receive` or a
-  DNSSEC-validated consent locator; page script cannot choose the endpoint, and the user agent
+  profile's fetch. The current profile uses `https://<S>/.well-known/multicast-receive`; a
+  DNS-located profile is not yet defined; page script cannot choose the endpoint, and the user agent
   bounds response size, duration and freshness ([Consent model] step 2);
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps

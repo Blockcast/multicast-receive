@@ -1,0 +1,39 @@
+name: Manifest vectors
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  vectors:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash  # -eo pipefail, so a failing unittest is not masked by tee
+        working-directory: vectors/mcast-manifest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Without cryptography the test must fail, not skip
+        run: |
+          python -m venv /tmp/bare
+          if /tmp/bare/bin/python -m unittest test_manifest_negative_vectors > bare.log 2>&1; then
+            cat bare.log; echo "::error::test passed without cryptography"; exit 1
+          fi
+          grep -q "No module named 'cryptography'" bare.log || { cat bare.log; exit 1; }
+      - run: python -m pip install cryptography==51.0.1
+      - name: Vectors are current and every verdict holds
+        run: |
+          python -m unittest -v test_manifest_negative_vectors 2>&1 | tee test.log
+          if grep -q "skipped" test.log; then echo "::error::a test was skipped"; exit 1; fi
+          grep -qE '^Ran [1-9][0-9]* tests? in ' test.log || { echo "::error::no test ran"; exit 1; }
+          tail -n 1 test.log | grep -qx OK || { echo "::error::unittest did not end with a bare OK"; exit 1; }

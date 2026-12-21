@@ -58,7 +58,7 @@ The processing and conformance sections below define the interoperable observabl
 design record remains informative and records implementation history.
 
 <xmp class=idl>
-[Exposed=(Window,DedicatedWorker), SecureContext]
+[Exposed=Window, SecureContext]
 interface MulticastReceiver {
   constructor(MulticastReceiverOptions options);
   readonly attribute Promise<MulticastReceiverOpenInfo> opened;
@@ -109,13 +109,20 @@ The following steps are normative. “The relevant settings object” is the set
 global object that created the receiver.
 
 <ol>
-<li>The constructor MUST parse <code>groupAddress</code> and <code>sourceAddress</code>. It MUST
-throw <code>TypeError</code> if either value is not an IP literal, if the address families differ,
-if the group is outside the source-specific multicast ranges, if the source is multicast,
-unspecified, loopback, link-local, limited-broadcast, IPv4-mapped, or otherwise unusable as an SSM
+<li>The constructor MUST synchronously parse and validate <code>groupAddress</code>,
+<code>sourceAddress</code> and <code>localPort</code>. It MUST throw <code>TypeError</code> if either
+address is not an IP literal, if the address families differ, if the group is outside 232.0.0.0/8
+(excluding 232.0.0.0/24 and 232.128.0.0/24) for IPv4 or outside ff3e::8000:0000 to
+ff3e::ffff:ffff for IPv6, if the source is a multicast, unspecified, loopback, link-local,
+limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped address, or is otherwise unusable as an SSM
 source, or if <code>localPort</code> is outside 1024–65535. The constructor MUST perform no
-permission, consent, DNS, or network operation.</li>
-<li>Before joining, the user agent MUST check secure context, Permissions Policy, the multicast
+permission, consent, DNS, or network operation. After validation succeeds it MUST queue steps 2
+to 6 to run in parallel; they do not block the constructor.</li>
+<li>Before the permission checks below, a user agent MAY apply the Content Security Policy
+<code>connect-src</code> check of the source-IP profile's consent URL (step 3). When it does and
+the check blocks, the user agent MUST NOT show a prompt and MUST reject <code>opened</code> with
+<code>NetworkError</code>, no earlier than the floor stated in step 3, in every profile.
+Before joining, the user agent MUST check secure context, Permissions Policy, the multicast
 capability permission, and any local-network capability required by the selected path. A denied
 check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
 transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
@@ -124,30 +131,25 @@ The user agent MUST show the prompt only while the document is visible; while th
 hidden, an open that needs the prompt MUST stay pending.
 If the user dismisses the prompt without answering it, the user agent MUST handle the open, and
 every open that shares that prompt, as if the prompt were still unanswered: it stays pending until
-<code>close()</code> ends it (step 8) or the user agent would end an unanswered prompt, and the
+<code>close()</code> ends it (step 7) or the user agent would end an unanswered prompt, and the
 dismissal counts toward any automatic block as an unanswered prompt would. Only the user's refusal
 rejects the open with <code>NotAllowedError</code>.
 In a private or ephemeral profile, one that does not persist site permission state, the user agent
 MUST NOT copy, create or persist a grant and MUST NOT show the prompt. It MUST report the
 permission state that a profile without a grant reports. It MUST handle an open that would
 otherwise prompt, and every open that would share that prompt, as if it had shown the prompt and
-the user never answered: such an open stays pending until <code>close()</code> ends it (step 8) or
+the user never answered: such an open stays pending until <code>close()</code> ends it (step 7) or
 the user agent would end that unanswered prompt, for example because the document is discarded, is
 navigated away from or enters fullscreen, and then ends as an open with that prompt would. It MUST
 also give the page every other effect of that prompt that the page can observe, such as leaving
 fullscreen or moving focus to show it, its effect on whether the document can enter the
 back/forward cache, and its count toward any automatic block after repeated unanswered prompts. It
-MUST reject an open that a profile without a grant denies without a prompt, such as one from a
-worker (step 3) or one without a transient activation that the user agent requires, as that profile
+MUST reject an open that a profile without a grant denies without a prompt, such as one without a
+transient activation that the user agent requires, as that profile
 does. Everything an open does in such a profile, staying pending included, is then something an
 open in a profile without a grant can also do, so neither the permission state nor an open reveals
 the kind of profile. Revocation MUST close every active receiver for that origin with
 <code>consent-withdrawn</code>.</li>
-<li>A receiver created in a <code>DedicatedWorker</code> uses the origin and profile of its relevant
-settings object. A worker MAY use an existing grant. An open from a worker MUST NOT show the prompt
-or create a grant, and without an existing grant MUST reject <code>opened</code> with
-<code>NotAllowedError</code> at once, in every profile. Terminating the worker or discarding its
-global object MUST close its memberships.</li>
 <li>After permission succeeds, the user agent MUST obtain sender consent through a consent profile
 before joining. The user agent, not page script, selects the profile. Page script MUST NOT supply a
 consent URL, DNS owner name, resolver, relay or DNSSEC trust anchor. Every profile MUST authorize the
@@ -160,20 +162,30 @@ enforce a bounded response size and fetch duration, MUST NOT follow a redirect, 
 the consent body to script. A failed fetch, invalid authentication, failed authorization, or
 malformed consent document MUST reject <code>opened</code> with <code>NetworkError</code>. A document
 that passed every check and names the origin, but lists no channel matching the exact source, group
-and port (or whose only matching channel has an unusable key set), MUST reject <code>opened</code>
+and port (or whose only matching channel is unusable under the profile's per-channel rules: its
+key set, its timer, a duplicate (source, group, port) tuple or its <code>maxBitrate</code>), MUST reject <code>opened</code>
 with <code>NotAllowedError</code>: the sender has named the origin, so the answer reveals nothing
-about a responder that did not consent. For the source-IP profile the consent document is fresh for the lifetime given by the
-<code>Cache-Control</code> header of the response that carried it, clamped to a minimum of 60 seconds
-and a maximum of 24 hours. A live membership MUST fetch the document again when that lifetime ends,
-with the fetch cache mode <code>reload</code>: the user agent MUST NOT answer that fetch from a copy
-it stored, and MUST NOT revalidate a stored copy. It evaluates the <code>Access-Control-Allow-Origin</code>
-header on the internal response, so that a missing or different value is not a CORS network error.
-A successful response whose document omits the channel or its whole key set, or whose
-<code>Access-Control-Allow-Origin</code> header no longer names the origin, MUST close the
-membership with <code>consent-withdrawn</code>. A transport error, a non-success status, a fetch
+about a responder that did not consent. For the source-IP profile the consent document is fresh
+for a lifetime taken from the <code>max-age</code> directive of the <code>Cache-Control</code> header
+of the response that carried it, less its <code>Age</code>. A response with no <code>max-age</code>,
+or with <code>no-store</code>, <code>no-cache</code> or a non-positive remaining lifetime, has a
+lifetime of 60 seconds. The lifetime is then clamped to a minimum of 60 seconds and a maximum of
+24 hours. A live membership MUST fetch the document again when that lifetime ends. The re-fetch is a
+user-agent-internal fetch with the fetch cache mode <code>reload</code>: the user agent MUST NOT
+answer it from a copy it stored, and MUST NOT revalidate a stored copy. It does not apply the CORS
+check of Fetch to the response. Instead the user agent compares the
+<code>Access-Control-Allow-Origin</code> header of the response with the serialized origin of the
+document, exactly and without a wildcard, as this step specifies. A successful response whose
+document omits the channel or its whole key set, or whose
+<code>Access-Control-Allow-Origin</code> header is missing or no longer names the origin, MUST close
+the membership with <code>consent-withdrawn</code>. A transport error, a non-success status, a fetch
 that exceeds the bound on its size or duration, or a document the user agent cannot use MUST close it
 with <code>network</code>. Any other profile defines its own authentication, freshness,
-error mapping and CSP treatment, and MUST meet the origin and tuple rules above.</li>
+error mapping and CSP treatment, and MUST meet the origin and tuple rules above.
+A <code>NetworkError</code> rejection of <code>opened</code> under this step, step 5 or the CSP
+pre-check of step 2 MUST NOT occur earlier than 2 seconds after step 1 queues steps 2 to 6,
+whatever the cause, so that the time to a <code>NetworkError</code> does not distinguish one cause
+from another.</li>
 <li>The user agent MUST authenticate datagrams before delivering them to script. It MUST reject
 malformed manifests, unknown keys, invalid signatures, replayed sequence or epoch values, and
 unauthorized manifest rollovers. Authentication failure MUST cause a gap or a
@@ -183,8 +195,14 @@ produced an authenticated datagram by the bounded fallback deadline, the user ag
 authenticated tunnel such as AMT. It MUST select a relay without page input and MUST validate relay
 advertisements and DNS-located relay records according to the AMT and DNSSEC requirements in this
 specification. Native and tunnel delivery MUST NOT be exposed as two simultaneous streams.</li>
-<li>On the first authenticated datagram, the user agent MUST resolve <code>opened</code> with a
-<code>ReadableStream</code>, the signed <code>maxBitrate</code>, and the integrity scheme. The
+<li>Every new membership MUST hold its first delivery for a delay drawn uniformly at random from
+1 to 3 seconds after the join, whether or not the operating-system membership already existed.
+Datagrams that arrive during the hold are authenticated and then dropped: a user agent MUST NOT
+deliver or buffer them, so no burst follows the hold, and they count toward no breaker. A datagram
+authenticated during the hold still counts as produced for the fallback deadline of step 5.
+<code>close()</code> during the hold ends it and leaves the membership. On the first delivered authenticated datagram, the user agent MUST resolve
+<code>opened</code> with a
+<code>ReadableStream</code>, the declared <code>maxBitrate</code>, and the integrity scheme. The
 stream MUST contain only authenticated datagrams. The user agent MUST coarsen
 <code>receiveTime</code> using the timing rules of the relevant global object.</li>
 <li><code>close()</code> MUST be idempotent. It MUST stop delivery, leave any membership, and resolve
@@ -195,8 +213,8 @@ errors. Loss of the operating-system membership, failure of every relay after th
 left, a proxy or IP-handling change that rules out the relay, and a crash of the network service
 close with <code>network</code>. A trip of the bitrate or loss breaker, and a close because the link
 became metered and the membership is over the metered ceiling, close with
-<code>oversubscribed</code>. Loss maps to <code>oversubscribed</code> and not to <code>network</code>
-because sustained loss is a signal that the path cannot carry the offered rate, so a page that sees
+<code>oversubscribed</code>. A trip of the loss breaker (sustained datagram loss) maps to <code>oversubscribed</code> and not to
+<code>network</code> because sustained loss is a signal that the path cannot carry the offered rate, so a page that sees
 it can open again at a lower rendition; <code>network</code> is for a path or service that failed.</li>
 <li>Every close of a membership other than <code>close()</code> or a cancel of <code>readable</code>
 MUST error <code>readable</code> with <code>NetworkError</code>; <code>close()</code> and a cancel
@@ -211,6 +229,8 @@ fetch or join before activation. A document with a live membership MUST NOT ente
 cache. While <code>readable</code> is locked or has a pending read, the receiver MUST NOT be garbage
 collected.</li>
 </ol>
+
+Note: this version exposes the interface to <code>Window</code> only. A later version may expose it to dedicated workers, where a worker would use an existing grant only, never show the prompt or create a grant, reject <code>opened</code> with <code>NotAllowedError</code> at once without a grant in every profile, and close its memberships when it ends.
 
 <h3 id=consent-discovery-cache>Consent discovery and cache freshness</h3>
 
@@ -244,7 +264,7 @@ source address is implicit. Page script MUST NOT supply or override a locator, D
 resolver.
 
 <div class=example>
-A consent document that lists only (S, 232.10.20.30, 5050) does not authorize an open with
+A consent document that passes every check and names the requesting origin, but lists only (S, 232.10.20.30, 5050) does not authorize an open with
 <code>localPort</code> 5004: <code>opened</code> rejects with <code>NotAllowedError</code>.
 </div>
 
@@ -259,9 +279,12 @@ does.
 
 The <code>manifest-ed25519-2</code> integrity scheme identifies the signed-manifest profile used by
 this draft. A user agent MUST verify the canonical signed bytes, key identity, the freshness
-window on each record's <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by [[MCAST-MANIFEST]] (the receiver rules and the browser profile).
+window on each record's <code>sent</code> field, epoch and sequence-window rules, and authorized channel tuple defined by [[MCAST-MANIFEST]], sections 7.3, 7.4, 7.8, 8.1 and 10.2.
 Changing any of those rules requires a new integrity-scheme identifier. A user agent MUST fail
-closed when the profile is unavailable or its version is not understood.
+closed when the profile is unavailable or its version is not understood. Independently of the
+scheme, and so not part of its identifier, this specification requires a user agent to drop a
+manifest record whose <code>first_seq</code> + <code>count</code> − 1 exceeds 2<sup>53</sup> − 1,
+so that every exposed <code>sequence</code> is exact as a JavaScript Number.
 
 <h3 id=platform-conformance>Platform and implementation conformance</h3>
 
@@ -269,8 +292,8 @@ Conformance is defined by the API contract, not by a particular operating-system
 conforming user agent on macOS, Windows, Linux, Android, iOS, or another platform MUST implement
 the same constructor, permission, consent, authentication, stream, close, and error semantics.
 The transport MAY be native SSM, AMT, another authenticated tunnel, or unavailable. If no viable
-transport exists, <code>opened</code> MUST reject with <code>NetworkError</code> after the consent
-and fallback timing requirements, and the user agent MUST leave no membership behind.
+transport exists, <code>opened</code> MUST reject with <code>NetworkError</code> no earlier than the
+2 second floor of step 3 and after the bounded fallback deadline of step 5, and the user agent MUST leave no membership behind.
 
 For an IPv4 or IPv6 source and group, an AMT implementation MUST support every address-family
 combination that its relay and platform can route: IPv4 inner/IPv4 outer, IPv4 inner/IPv6 outer,
@@ -291,9 +314,9 @@ connection. Those frames are profile traffic, not a page callback or a generic r
 arbitrary sender. A page may react to <code>ce</code> as an application signal, while a non-QUIC
 sender may use a separate protocol-specific feedback channel.
 
-<code>maxBitrate</code> is an unsigned bits-per-second admission ceiling signed by the sender's
-consent document. Missing, zero, conflicting, stale, or unsigned values MUST cause the channel to
-be rejected. The value MUST NOT be presented as a measured receive rate. A manifest update MAY lower
+<code>maxBitrate</code> is an unsigned bits-per-second admission ceiling declared by the sender's
+consent document. Missing, zero, conflicting, or stale values MUST cause the channel to
+be rejected, as an unusable channel under step 3. The value MUST NOT be presented as a measured receive rate. A manifest update MAY lower
 the ceiling for new admissions and MUST NOT silently raise an existing membership above the user
 agent's resource limit.
 
@@ -319,7 +342,7 @@ While a membership is active, desktop and mobile user agents show a browser-owne
 
 The user agent reads the ECN field of every datagram, on the native path and through an AMT tunnel ([[RFC6040]], section 4.2), and delivers it to the page with the datagram. A CE mark is a rate signal. A page that offers several renditions treats a CE-marked datagram as it treats a lost one and moves to a lower rendition, the receiver-driven reaction that [[RFC3168]] (section 6) and [[RFC8085]] (section 4.1) describe for a sender that offers several groups. On a QUIC multicast channel, the QUIC profile counts the codepoints on authenticated packets and sends cumulative counts in its <code>MC_ACK</code>/<code>MC_ACK_ECN</code> frames over the channel's authenticated unicast control connection (draft-jholland-quic-multicast-09, section 10.6). A non-QUIC sender instead receives whatever summary the page reports to its own server. The user agent sends no generic report to a sender and no per-datagram notification.
 
-A user agent treats <code>maxBitrate</code> as an admission ceiling, not an expected receive rate, and never judges a path against it. It judges the native path only by authenticated datagrams, against what the sender's signed manifests account for. Before the first authenticated datagram, two seconds of silence can start an AMT attempt; the user agent then leaves the native group when it joins through the relay, so the two paths do not run together at a join. After authenticated data has arrived, silence alone never changes the path. This document also proposes a move on loss, which the prototype does not make yet: sustained loss on the native path, which is how poor group-addressed delivery on Wi-Fi appears ([[RFC9119]], section 3.1.1), starts an AMT attempt after a random delay ([[RFC8777]], section 3.3.4.2) while the native join is kept; the membership moves when the tunnel delivers its first authenticated datagram, and stays native if no relay answers. The threshold is below the one at which the user agent closes a membership for loss, and a path change restarts the count toward that close, so the close for loss, which closes with <code>oversubscribed</code>, applies to whichever path is in use. A CE mark never starts a path change. If neither path delivers, the page sees silence or a close reason and can use its unicast fallback.
+A user agent treats <code>maxBitrate</code> as an admission ceiling, not an expected receive rate, and never judges a path against it. It judges the native path only by authenticated datagrams, against what the sender's signed manifests account for. Before the first authenticated datagram, two seconds of silence can start an AMT attempt; the user agent then leaves the native group when it joins through the relay, so the two paths do not run together at a join. After authenticated data has arrived, silence alone never changes the path. This document also proposes a move on loss, which the prototype does not make yet: sustained loss on the native path, which is how poor group-addressed delivery on Wi-Fi appears ([[RFC9119]], section 3.1.1), starts an AMT attempt after a random delay ([[RFC8777]], section 3.3.4.2) while the native join is kept; the membership moves when the tunnel delivers its first authenticated datagram, and stays native if no relay answers. The threshold is below the one at which the user agent closes a membership for loss, and a path change restarts the count toward that close, so the close for loss, which closes with <code>oversubscribed</code>, applies to whichever path is in use. A CE mark never starts a path change. Before <code>opened</code> resolves, if neither path delivers by the fallback deadline, <code>opened</code> rejects with <code>NetworkError</code> (step 5 and platform conformance). After <code>opened</code> resolves, the page sees silence or a close reason and can use its unicast fallback.
 
 The user agent discovers an AMT relay in the order of [[RFC8777]] (section 3.1.2), without DNS-based service discovery ([[RFC6763]]): first the anycast relay discovery addresses of [[RFC7450]] (section 7), which need no DNS query, and then, if no relay answers there or the one that answers delivers nothing from the source, the relay record in the reverse DNS zone of the source. It uses DNS data for this only when DNSSEC validates it. It validates the data itself, or it relies on a resolver that its vendor lists as validating and that it reaches over an authenticated channel ([[RFC4035]], section 4.9.3). An answer that is insecure, bogus or indeterminate is treated as no record, so there is then no DNS-located relay. DNSSEC keeps a forged DNS answer from naming a relay; a relay that answers the anycast addresses is chosen by routing and is not authenticated. No relay is trusted for more than carriage: the consent profile's authentication and the signed manifests authenticate consent and every datagram, whichever relay carries them. The page cannot name a relay or a resolver.
 
@@ -350,8 +373,7 @@ and handles an open that would prompt as if the prompt had been shown and never 
 everything the page can observe but the prompt itself (step 2 of the
 <a href="#processing-model">processing model</a>), so no consent fetch, join or relay discovery
 happens there. The interface stays exposed in such profiles, and the permission state is
-that of a profile without a grant. An open that gets no prompt in a profile without a grant, such
-as any open from a worker, is rejected at once in either kind of profile. Every outcome of an open
+that of a profile without a grant. An open that gets no prompt in a profile without a grant, is rejected at once in either kind of profile. Every outcome of an open
 in a private profile is then one that an ordinary profile can also produce, since a prompt there
 can go unanswered, or be dismissed, for as long as the page lives, so neither the interface, the state nor whether or
 when an open settles reveals that private browsing is in use

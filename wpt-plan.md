@@ -14,7 +14,8 @@ refer to the [processing model](https://blockcast.github.io/multicast-receive/#p
 - A new membership delivers nothing for 1 to 3 s after the join, warm or cold; datagrams in the hold
   are dropped, not buffered (step 6). With a fake receive service that sends from the join, `opened`
   stays pending for at least 1 s after construction, then resolves on the first delivered datagram,
-  and that datagram is the first one in the first `readable` chunk.
+  and that datagram is the first one in the first `readable` chunk. The service's record shows that it
+  arrived at least 1 s after the join, so a user agent that buffers the hold and delivers it late fails.
 - A first open requests the multicast capability and records allow, allow-once, and deny outcomes
   per origin and profile. Deny rejects `opened` with `NotAllowedError` (step 2).
 - Dismissing the prompt is not an outcome (step 2): `opened` stays pending for every open that shares
@@ -25,7 +26,8 @@ refer to the [processing model](https://blockcast.github.io/multicast-receive/#p
 - Private and ephemeral profiles do not persist or copy grants (step 2). In such a profile:
   - an open that would prompt shows no prompt, makes no consent fetch or join, and stays pending until
     `close()` ends it;
-  - `navigator.permissions.query()` reports `prompt`, as in a profile without a grant;
+  - `navigator.permissions.query()` reports `prompt`, as in a profile without a grant (the
+    specification does not define the permission name yet, so this case waits until it does);
   - the open has the prompt's other observable effects, such as leaving fullscreen;
   - `MulticastReceiver` is still exposed in Window.
 - Permissions Policy and embedded-origin delegation are enforced.

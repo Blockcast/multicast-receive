@@ -81,7 +81,7 @@ dictionary MulticastReceiverOptions {
   required DOMString groupAddress;
   // IP literal of S, without a zone identifier; a loopback or link-local source (0.0.0.0 and :: included),
   // a multicast, limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped source, or one of another address family than
-  // groupAddress throws TypeError; every open may also need a user-agent local-network capability
+  // groupAddress throws TypeError; every open may also need a user-agent, local-network capability
   required DOMString sourceAddress;
   // destination port of the group traffic (the port this profile binds);
   // named as in UDPSocket bound mode

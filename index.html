@@ -8,7 +8,7 @@
   <meta content="Bikeshed version e0b165ae4, updated Mon Nov 2 15:16:49 2026 -0800" name="generator">
   <link href="https://github.com/Blockcast/multicast-receive" rel="canonical">
   <link href="https://www.w3.org/2008/site/images/favicon.ico" rel="icon">
-  <meta content="e3f98e98e8aba0db2b876ce51274ba56e4225c0e" name="revision">
+  <meta content="ad0dda4b22ab1d69ac2a6967d16cfa72dbece331" name="revision">
   <meta content="dark light" name="color-scheme">
   <link href="https://www.w3.org/StyleSheets/TR/2021/dark.css" media="(prefers-color-scheme: dark)" rel="stylesheet" type="text/css">
 <style>/* Boilerplate: style-autolinks */
@@ -734,7 +734,7 @@ c-[il] { color: #000000 } /* Literal.Number.Integer.Long */
   <div class="head">
    <h1 class="no-ref p-name" id="title">Multicast Receive for the Open Web</h1>
    <p id="w3c-state"><a href="https://www.w3.org/standards/types/#UD">Unofficial Proposal Draft</a>,
-    <time class="dt-updated" datetime="2026-12-22">22 December 2026</time></p>
+    <time class="dt-updated" datetime="2026-12-27">27 December 2026</time></p>
    <details open>
     <summary>More details about this document</summary>
     <div data-fill-with="spec-metadata">
@@ -822,9 +822,12 @@ such as <code>manifest-ed25519-2</code>, and the browser profile’s limits are 
 (sections 5, 7, 8 and 11.2); the same records for Media over QUIC and the receiver’s ECN handling, in
 <a data-link-type="biblio" href="#biblio-moq-multicast" title="Multicast Delivery and Endpoint Discovery for Media over QUIC">[MOQ-MULTICAST]</a> (sections 5.1 and 7.2); forward error correction, in <a data-link-type="biblio" href="#biblio-moq-fec-core" title="Forward Error Correction for Media over QUIC: Core Mechanism">[MOQ-FEC-CORE]</a>.</p>
    <h2 class="heading settled" data-level="2" id="api"><span class="secno">2. </span><span class="content">API</span><a class="self-link" href="#api"></a></h2>
-   <p>This section defines the observable contract of the interface. A user agent may use native
-source-specific multicast, an authenticated tunnel, or another implementation strategy, provided
-that the requirements below and the security properties in this specification are met.</p>
+   <p>This section defines the observable contract of the interface. Beyond the requirements below, step 5
+of the <a href="#processing-model">processing model</a> among them, it does not prescribe how the
+user agent obtains the datagrams of the channel before it delivers them to the page. A user agent
+may use native source-specific multicast, an authenticated tunnel, or another implementation
+strategy for that, provided that those requirements and the security properties in this
+specification are met.</p>
    <p>The IDL below is copied from the explainer’s
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>.
 The processing and conformance sections below define the interoperable observable behaviour. The
@@ -877,24 +880,42 @@ design record remains informative and records implementation history.</p>
    <p>The following steps are normative. “The relevant settings object” is the settings object of the
 global object that created the receiver.</p>
    <ol>
-    <li>The constructor MUST synchronously parse and validate <code>groupAddress</code>,
-<code>sourceAddress</code> and <code>localPort</code>. It MUST throw <code>TypeError</code> if either
-address is not an IP literal, if the address families differ, if the group is outside 232.0.0.0/8
-(excluding 232.0.0.0/24 and 232.128.0.0/24) for IPv4 or outside ff3e::8000:0000 to
-ff3e::ffff:ffff for IPv6, if the source is a multicast, unspecified, loopback, link-local,
-limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped address, or is otherwise unusable as an SSM
-source, or if <code>localPort</code> is outside 1024–65535. The constructor MUST perform no
-permission, consent, DNS, or network operation. After validation succeeds it MUST queue steps 2
-to 6 to run in parallel; they do not block the constructor.
+    <li>
+     The constructor MUST synchronously parse and validate <code>groupAddress</code>,
+<code>sourceAddress</code> and <code>localPort</code>. It MUST throw <code>TypeError</code> if at
+least one of these conditions holds:
+
+     <ul>
+      <li><code>groupAddress</code> or <code>sourceAddress</code> is not an IP literal, or has a zone
+identifier.
+      <li>The two addresses belong to different address families.
+      <li><code>groupAddress</code> is an IPv4 address outside 232.0.0.0/8, or inside 232.0.0.0/24 or
+232.128.0.0/24.
+      <li><code>groupAddress</code> is an IPv6 address outside the range ff3e::8000:0000 to
+ff3e::ffff:ffff.
+      <li><code>sourceAddress</code> is an unspecified, loopback, link-local, multicast or
+limited-broadcast address.
+      <li><code>sourceAddress</code> is inside 0.0.0.0/8 or 240.0.0.0/4.
+      <li><code>sourceAddress</code> is an IPv4-mapped IPv6 address.
+      <li><code>sourceAddress</code> cannot be the source of an SSM channel for any other reason.
+      <li><code>localPort</code> is outside 1024–65535.
+     </ul>
+     
+The constructor MUST perform no permission, consent, DNS, or network operation. After validation
+succeeds it MUST queue steps 2 to 6 to run in parallel; they do not block the constructor.
     <li>Before the permission checks below, a user agent MAY apply the Content Security Policy
 <code>connect-src</code> check of the source-IP profile’s consent URL (step 3). When it does and
 the check blocks, the user agent MUST NOT show a prompt and MUST reject <code>opened</code> with
 <code>NetworkError</code>, no earlier than the floor stated in step 3, in every profile.
 Before joining, the user agent MUST check secure context, Permissions Policy, the multicast
-capability permission, and any local-network capability required by the selected path. A denied
-check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
-transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
-persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
+capability permission, and any local-network capability required by the selected path. The
+local-network capability is the user agent’s own permission for access to the local network, for
+example the <code>local-network</code> permission of <a data-link-type="biblio" href="#biblio-local-network-access" title="Local Network Access">[LOCAL-NETWORK-ACCESS]</a>. A denied check MUST
+reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require transient
+activation for a new grant, but MUST use the same rule on every platform and MUST allow a persisted
+origin grant without a new gesture. Permission state is keyed by origin and profile.
+If these checks need more than one prompt, each rule for “the prompt” in this step applies to every
+one of them.
 The user agent MUST show the prompt only while the document is visible; while the document is
 hidden, an open that needs the prompt MUST stay pending.
 If the user dismisses the prompt without answering it, the user agent MUST handle the open, and
@@ -1284,6 +1305,8 @@ and its origin-based consent model.</p>
   <dl>
    <dt id="biblio-fetch">[FETCH]
    <dd>Anne van Kesteren. <a href="https://fetch.spec.whatwg.org/"><cite>Fetch Standard</cite></a>. Living Standard. URL: <a href="https://fetch.spec.whatwg.org/">https://fetch.spec.whatwg.org/</a>
+   <dt id="biblio-local-network-access">[LOCAL-NETWORK-ACCESS]
+   <dd><a href="https://wicg.github.io/local-network-access/"><cite>Local Network Access</cite></a>. Draft Community Group Report. URL: <a href="https://wicg.github.io/local-network-access/">https://wicg.github.io/local-network-access/</a>
    <dt id="biblio-mcast-manifest">[MCAST-MANIFEST]
    <dd>O. Ramadan. <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02"><cite>Signed Digest Manifests for Multicast Datagram Authentication</cite></a>. 21 November 2026. Internet-Draft draft-ramadan-mboned-mcast-manifest-02. URL: <a href="https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02">https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02</a>
    <dt id="biblio-moq-fec-core">[MOQ-FEC-CORE]

@@ -48,9 +48,11 @@ such as <code>manifest-ed25519-2</code>, and the browser profile's limits are de
 
 <h2 id=api>API</h2>
 
-This section defines the observable contract of the interface. A user agent may use native
-source-specific multicast, an authenticated tunnel, or another implementation strategy, provided
-that the requirements below and the security properties in this specification are met.
+This section defines the observable contract of the interface. It leaves open how the user agent
+obtains the datagrams of the channel before it delivers them to the page. A user agent may use
+native source-specific multicast, an authenticated tunnel, or another implementation strategy for
+that, provided that the requirements below and the security properties in this specification are
+met.
 
 The IDL below is copied from the explainer's
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>.
@@ -110,23 +112,35 @@ global object that created the receiver.
 
 <ol>
 <li>The constructor MUST synchronously parse and validate <code>groupAddress</code>,
-<code>sourceAddress</code> and <code>localPort</code>. It MUST throw <code>TypeError</code> if either
-address is not an IP literal, if the address families differ, if the group is outside 232.0.0.0/8
-(excluding 232.0.0.0/24 and 232.128.0.0/24) for IPv4 or outside ff3e::8000:0000 to
-ff3e::ffff:ffff for IPv6, if the source is a multicast, unspecified, loopback, link-local,
-limited-broadcast, 0.0.0.0/8, 240.0.0.0/4 or IPv4-mapped address, or is otherwise unusable as an SSM
-source, or if <code>localPort</code> is outside 1024–65535. The constructor MUST perform no
-permission, consent, DNS, or network operation. After validation succeeds it MUST queue steps 2
-to 6 to run in parallel; they do not block the constructor.</li>
+<code>sourceAddress</code> and <code>localPort</code>. It MUST throw <code>TypeError</code> if at
+least one of these conditions holds:
+<ul>
+<li><code>groupAddress</code> or <code>sourceAddress</code> is not an IP literal.</li>
+<li>The two addresses belong to different address families.</li>
+<li><code>groupAddress</code> is an IPv4 address outside 232.0.0.0/8, or inside 232.0.0.0/24 or
+232.128.0.0/24.</li>
+<li><code>groupAddress</code> is an IPv6 address outside the range ff3e::8000:0000 to
+ff3e::ffff:ffff.</li>
+<li><code>sourceAddress</code> is an unspecified, loopback, link-local, multicast or
+limited-broadcast address.</li>
+<li><code>sourceAddress</code> is inside 0.0.0.0/8 or 240.0.0.0/4.</li>
+<li><code>sourceAddress</code> is an IPv4-mapped IPv6 address.</li>
+<li><code>sourceAddress</code> cannot be the source of an SSM channel for any other reason.</li>
+<li><code>localPort</code> is outside 1024–65535.</li>
+</ul>
+The constructor MUST perform no permission, consent, DNS, or network operation. After validation
+succeeds it MUST queue steps 2 to 6 to run in parallel; they do not block the constructor.</li>
 <li>Before the permission checks below, a user agent MAY apply the Content Security Policy
 <code>connect-src</code> check of the source-IP profile's consent URL (step 3). When it does and
 the check blocks, the user agent MUST NOT show a prompt and MUST reject <code>opened</code> with
 <code>NetworkError</code>, no earlier than the floor stated in step 3, in every profile.
 Before joining, the user agent MUST check secure context, Permissions Policy, the multicast
-capability permission, and any local-network capability required by the selected path. A denied
-check MUST reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require
-transient activation for a new grant, but MUST use the same rule on every platform and MUST allow a
-persisted origin grant without a new gesture. Permission state is keyed by origin and profile.
+capability permission, and any local-network capability required by the selected path. The
+local-network capability is the user agent's own permission for access to the local network, for
+example the <code>local-network</code> permission of [[LOCAL-NETWORK-ACCESS]]. A denied check MUST
+reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require transient
+activation for a new grant, but MUST use the same rule on every platform and MUST allow a persisted
+origin grant without a new gesture. Permission state is keyed by origin and profile.
 The user agent MUST show the prompt only while the document is visible; while the document is
 hidden, an open that needs the prompt MUST stay pending.
 If the user dismisses the prompt without answering it, the user agent MUST handle the open, and
@@ -419,6 +433,12 @@ and its origin-based consent model.
 
 <pre class=biblio>
 {
+  "LOCAL-NETWORK-ACCESS": {
+    "href": "https://wicg.github.io/local-network-access/",
+    "title": "Local Network Access",
+    "status": "Draft Community Group Report",
+    "publisher": "WICG"
+  },
   "MCAST-MANIFEST": {
     "authors": ["O. Ramadan"],
     "href": "https://datatracker.ietf.org/doc/html/draft-ramadan-mboned-mcast-manifest-02",

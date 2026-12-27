@@ -48,11 +48,12 @@ such as <code>manifest-ed25519-2</code>, and the browser profile's limits are de
 
 <h2 id=api>API</h2>
 
-This section defines the observable contract of the interface. It leaves open how the user agent
-obtains the datagrams of the channel before it delivers them to the page. A user agent may use
-native source-specific multicast, an authenticated tunnel, or another implementation strategy for
-that, provided that the requirements below and the security properties in this specification are
-met.
+This section defines the observable contract of the interface. Beyond the requirements below, step 5
+of the <a href="#processing-model">processing model</a> among them, it does not prescribe how the
+user agent obtains the datagrams of the channel before it delivers them to the page. A user agent
+may use native source-specific multicast, an authenticated tunnel, or another implementation
+strategy for that, provided that those requirements and the security properties in this
+specification are met.
 
 The IDL below is copied from the explainer's
 <a href="https://github.com/Blockcast/multicast-receive/blob/main/explainer.md#appendix-webidl">Appendix: WebIDL</a>.
@@ -115,7 +116,8 @@ global object that created the receiver.
 <code>sourceAddress</code> and <code>localPort</code>. It MUST throw <code>TypeError</code> if at
 least one of these conditions holds:
 <ul>
-<li><code>groupAddress</code> or <code>sourceAddress</code> is not an IP literal.</li>
+<li><code>groupAddress</code> or <code>sourceAddress</code> is not an IP literal, or has a zone
+identifier.</li>
 <li>The two addresses belong to different address families.</li>
 <li><code>groupAddress</code> is an IPv4 address outside 232.0.0.0/8, or inside 232.0.0.0/24 or
 232.128.0.0/24.</li>
@@ -141,6 +143,8 @@ example the <code>local-network</code> permission of [[LOCAL-NETWORK-ACCESS]]. A
 reject <code>opened</code> with <code>NotAllowedError</code>. A user agent MAY require transient
 activation for a new grant, but MUST use the same rule on every platform and MUST allow a persisted
 origin grant without a new gesture. Permission state is keyed by origin and profile.
+If these checks need more than one prompt, each rule for “the prompt” in this step applies to every
+one of them.
 The user agent MUST show the prompt only while the document is visible; while the document is
 hidden, an open that needs the prompt MUST stay pending.
 If the user dismisses the prompt without answering it, the user agent MUST handle the open, and

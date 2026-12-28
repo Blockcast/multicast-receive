@@ -8,7 +8,7 @@
   <meta content="Bikeshed version e0b165ae4, updated Mon Nov 2 15:16:49 2026 -0800" name="generator">
   <link href="https://github.com/Blockcast/multicast-receive" rel="canonical">
   <link href="https://www.w3.org/2008/site/images/favicon.ico" rel="icon">
-  <meta content="ad0dda4b22ab1d69ac2a6967d16cfa72dbece331" name="revision">
+  <meta content="e0a9900de7fcecf340130ed326905972210a45c4" name="revision">
   <meta content="dark light" name="color-scheme">
   <link href="https://www.w3.org/StyleSheets/TR/2021/dark.css" media="(prefers-color-scheme: dark)" rel="stylesheet" type="text/css">
 <style>/* Boilerplate: style-autolinks */
@@ -734,7 +734,7 @@ c-[il] { color: #000000 } /* Literal.Number.Integer.Long */
   <div class="head">
    <h1 class="no-ref p-name" id="title">Multicast Receive for the Open Web</h1>
    <p id="w3c-state"><a href="https://www.w3.org/standards/types/#UD">Unofficial Proposal Draft</a>,
-    <time class="dt-updated" datetime="2026-12-27">27 December 2026</time></p>
+    <time class="dt-updated" datetime="2026-12-28">28 December 2026</time></p>
    <details open>
     <summary>More details about this document</summary>
     <div data-fill-with="spec-metadata">
@@ -892,7 +892,8 @@ identifier.
       <li><code>groupAddress</code> is an IPv4 address outside 232.0.0.0/8, or inside 232.0.0.0/24 or
 232.128.0.0/24.
       <li><code>groupAddress</code> is an IPv6 address outside the range ff3e::8000:0000 to
-ff3e::ffff:ffff.
+ff3e::ffff:ffff. <a data-link-type="biblio" href="#biblio-rfc4607" title="Source-Specific Multicast for IP">[RFC4607]</a> lets hosts allocate the addresses in this range. The
+source-specific addresses below it are invalid or reserved (sections 1 and 4.3).
       <li><code>sourceAddress</code> is an unspecified, loopback, link-local, multicast or
 limited-broadcast address.
       <li><code>sourceAddress</code> is inside 0.0.0.0/8 or 240.0.0.0/4.
@@ -1317,6 +1318,8 @@ and its origin-based consent model.</p>
    <dd>K. Ramakrishnan; S. Floyd; D. Black. <a href="https://www.rfc-editor.org/info/rfc3168/"><cite>The Addition of Explicit Congestion Notification (ECN) to IP</cite></a>. September 2001. Proposed Standard. URL: <a href="https://www.rfc-editor.org/info/rfc3168/">https://www.rfc-editor.org/info/rfc3168/</a>
    <dt id="biblio-rfc4035">[RFC4035]
    <dd>R. Arends; et al. <a href="https://www.rfc-editor.org/info/rfc4035/"><cite>Protocol Modifications for the DNS Security Extensions</cite></a>. March 2005. Proposed Standard. URL: <a href="https://www.rfc-editor.org/info/rfc4035/">https://www.rfc-editor.org/info/rfc4035/</a>
+   <dt id="biblio-rfc4607">[RFC4607]
+   <dd>H. Holbrook; B. Cain. <a href="https://www.rfc-editor.org/info/rfc4607/"><cite>Source-Specific Multicast for IP</cite></a>. August 2006. Proposed Standard. URL: <a href="https://www.rfc-editor.org/info/rfc4607/">https://www.rfc-editor.org/info/rfc4607/</a>
    <dt id="biblio-rfc6040">[RFC6040]
    <dd>B. Briscoe. <a href="https://www.rfc-editor.org/info/rfc6040/"><cite>Tunnelling of Explicit Congestion Notification</cite></a>. November 2010. Proposed Standard. URL: <a href="https://www.rfc-editor.org/info/rfc6040/">https://www.rfc-editor.org/info/rfc6040/</a>
    <dt id="biblio-rfc6763">[RFC6763]

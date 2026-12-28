@@ -122,7 +122,8 @@ identifier.</li>
 <li><code>groupAddress</code> is an IPv4 address outside 232.0.0.0/8, or inside 232.0.0.0/24 or
 232.128.0.0/24.</li>
 <li><code>groupAddress</code> is an IPv6 address outside the range ff3e::8000:0000 to
-ff3e::ffff:ffff.</li>
+ff3e::ffff:ffff. [[RFC4607]] lets hosts allocate the addresses in this range. The
+source-specific addresses below it are invalid or reserved (sections 1 and 4.3).</li>
 <li><code>sourceAddress</code> is an unspecified, loopback, link-local, multicast or
 limited-broadcast address.</li>
 <li><code>sourceAddress</code> is inside 0.0.0.0/8 or 240.0.0.0/4.</li>

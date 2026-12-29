@@ -55,6 +55,17 @@ refer to the [processing model](https://blockcast.github.io/multicast-receive/#p
   - A failed fetch, a certificate without an `iPAddress` SAN for S, a redirect, and a malformed
     document reject with `NetworkError`, never `NotAllowedError`.
   - Every `NetworkError` above comes no earlier than 2 s after construction.
+- DNSSEC locator profile cases, deferred until the IETF locator record type and wire encoding are
+  standardized. The fixture publishes a
+  DNSSEC-validated locator for a delegated HTTPS host and checks that the user agent rejects an
+  unsigned, bogus, expired, or alias-outside-the-validated-chain answer; accepts the delegated host
+  only when its certificate and authenticated binding name the same source; and still requires exact
+  origin and `(source, group, port)` authorization. A single-channel response at or below 16 KiB is accepted, a larger single-channel response is
+  rejected before join, and a multi-channel response at or below 64 KiB is accepted while a larger one
+  is rejected. The fixture also checks credentials omitted, cache mode default at open, redirect error,
+  CSP/mixed-content/Local Network Access enforcement, and NetworkError for locator or DNSSEC failure. The fixture changes the locator, its TTL, and the RRSIG deadline to
+  verify the earlier freshness deadline, partitioned cache reuse, revalidation, withdrawal, and
+  `network` close on failed DNSSEC revalidation. Page script cannot select the locator or resolver.
 - Re-fetch cases (step 3). The fixture serves the shortest lifetime, 60 s, and changes its answer after
   the open.
   - A usable document that omits the channel or its whole key set, or a success response whose

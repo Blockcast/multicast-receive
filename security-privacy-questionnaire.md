@@ -62,7 +62,7 @@ a generic report for raw multicast.
   - the servers authoritative for S's reverse zone: the user's resolver and the time of the
     AMTRELAY query; for a type 3 AMTRELAY record, the server authoritative for the relay name: the
     user's resolver (or its EDNS Client Subnet) and when the user fell back to AMT;
-  - once a DNS-located consent profile is defined: the user's resolver, on-path observers where DNS
+  - under the optional DNSSEC locator consent profile (whose record type remains IETF-pending): the user's resolver, on-path observers where DNS
     is unencrypted, and the servers authoritative for S's reverse zone learn S and the time of every
     open and locator revalidation, independent of the AMT switch; the operator of the named consent
     host learns the subscriber's IP address, Origin and S;
@@ -162,11 +162,12 @@ Yes:
 - Consent documents, only in the HTTP cache, which is partitioned by top-level site. The user agent
   keeps no consent cache of its own ([Consent model] step 2). For a direct source URL, the cache
   lifetime comes from the response's `Cache-Control`, clamped to 60 s minimum and 24 h maximum.
-  A DNSSEC locator profile is proposed for a future revision. Its effective lifetime is the earlier
+  The optional DNSSEC locator profile is specified in this revision, but its locator record type remains
+  pending IETF standardization. Its effective lifetime is the earlier
   of that HTTP deadline and the validated locator's TTL deadline, never past the earliest RRSIG
   expiration. The user agent revalidates the locator before the DNS deadline and does not continue
   relying on the resource after a locator change, withdrawal or failed DNSSEC validation
-  ([Sender consent document]). A delegated response is bounded to 16 KiB and remains subject to exact
+  ([Sender consent document]). A single-channel delegated response is bounded to 16 KiB and a multi-channel response to 64 KiB; both remain subject to exact
   origin and `(source, group, port)` checks.
 
 Off the record (Incognito and Guest) no grant or consent state is stored ([Consent model] step 1).
@@ -214,8 +215,7 @@ any permission, fetch or socket step ([Errors and timing]). From these values th
   Network Access and CORS apply as they do to that fetch, and bounds response size, duration and
   freshness. The re-fetch when that freshness ends, also with cache mode `reload`, applies no `connect-src`
   and replaces the CORS check with an exact comparison of `Access-Control-Allow-Origin` with the page's origin. Any other profile defines its own authentication, freshness, error mapping and CSP
-  treatment, and meets the same exact origin and `(S, G, port)` rules; a DNS-located profile is not
-  yet defined ([Consent model] step 2);
+  treatment, and meets the same exact origin and `(S, G, port)` rules; the DNSSEC locator profile is optional until its IETF locator record is standardized ([Consent model] step 2);
 - joins `(S, G)`, so IGMP reports put a page-chosen `(S, G)` on the LAN, which the design record
   documents as a covert channel bounded by the join budget and source caps
   ([Security considerations], "Covert channel" row);

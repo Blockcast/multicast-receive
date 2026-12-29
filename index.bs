@@ -286,9 +286,8 @@ indeterminate answer MUST be treated as no data.
 
 A **DNSSEC locator profile** MAY locate a consent resource through a locator record in S's
 DNSSEC-authenticated reverse zone. The locator record type and its wire encoding are defined by the
-IETF consent-document specification, not by this API. Until that record is standardized, this profile
-is a proposed interoperable profile and the source-IP profile remains the only v1 profile that a user
-agent MUST implement.
+IETF consent-document specification, not by this API. This draft specifies the profile's processing rules, but the profile remains optional until that IETF record type and encoding are
+standardized; the source-IP profile remains the only v1 profile that a user agent MUST implement.
 
 The locator's owner name MUST bind it to S, and every CNAME, HTTPS, SVCB, or other alias followed to
 reach the consent resource MUST be covered by DNSSEC validation. The final HTTPS certificate MUST
@@ -297,34 +296,47 @@ The fetched document MUST still authorize the requesting origin and the exact (S
 locator that names a different source, a private or non-global consent host, or an endpoint reached
 through an unvalidated alias is unusable.
 
-For this profile, the user agent derives the requested channel from the constructor and SHOULD request
-a document containing only that channel. A delegated-host response MUST be no larger than 16 KiB; a
-profile that returns a multi-channel document uses the 64 KiB bound in the sender consent document
-format. The source MAY be implicit in the delegated locator, but the user agent restores S from the
-validated binding before matching the tuple and verifying signatures. If the document includes
-<code>source</code>, it MUST equal that S. The port remains an independent tuple member and is never
-inferred from the group address.
+At open, after the locator and every alias have passed DNSSEC validation, the user agent queues an
+internal fetch in the request's network partition. The fetch uses mode <code>cors</code>, credentials
+<code>omit</code>, cache mode <code>default</code>, and redirect mode <code>error</code>. Ordinary
+<code>connect-src</code>, mixed-content, referrer-policy and Local Network Access checks apply at open.
+A DNSSEC, locator, TLS, non-success, CORS, or body-validation failure rejects <code>opened</code> with
+<code>NetworkError</code>, subject to the two-second error floor in the processing model. The consent
+body is never exposed to page script. An implementation MUST NOT reuse a response after its effective
+freshness deadline or follow a redirect.
+
+The user agent derives the requested channel from the constructor and checks it after parsing the
+response. This profile does not define a page-supplied query parameter or URL selector. A response
+containing exactly one channel MUST be no larger than 16 KiB. A response containing more than one
+channel MUST be no larger than 64 KiB. The source MAY be implicit in the validated locator, but the
+user agent restores S from that binding before matching the tuple and verifying signatures. If the
+document includes <code>source</code>, it MUST equal that S. The port remains an independent tuple
+member and is never inferred from the group address.
 
 The located consent MUST remain usable only until the earlier of the HTTP freshness deadline and the
-minimum remaining TTL of the validated locator record and every alias used, after applying the profile's
-freshness bounds, and never past the earliest RRSIG expiration among them. The user agent MUST
-revalidate the locator before that deadline. A revalidated locator that names the same resource sets a
-new deadline without a new fetch. One that names a different resource MUST cause a fetch of that
-resource, and the membership continues if that consent grants it. A validated answer that removes the
-locator, or re-fetched consent that no longer grants the origin and the exact tuple, MUST close an
-active membership with <code>consent-withdrawn</code>. A locator that the user agent cannot revalidate
-before the deadline (expired, insecure, bogus or indeterminate, or a resolver failure) MUST close it
-with <code>network</code>. Locator lookups and their cached results MUST be keyed by the same network
-partition key as the HTTP cache. The HTTP response MUST use an origin-specific
-<code>Access-Control-Allow-Origin</code> value and <code>Vary: Origin</code>; <code>*</code> and
-<code>null</code> are not consent.
+minimum remaining TTL of the validated locator record and every alias used, after applying these HTTP
+bounds: the user agent MUST clamp a reusable response lifetime to a minimum of 60 seconds and a
+maximum of 24 hours, and MUST treat an unusable or absent freshness directive as 60 seconds. The
+result MUST never extend past the earliest RRSIG expiration. The user agent MUST revalidate the locator
+before that deadline. A revalidated locator that names the same resource sets a new locator deadline
+without a new HTTP fetch when the cached response is still fresh. One that names a different resource
+MUST cause a fetch of that resource, and the membership continues if that consent grants it. A
+validated answer that removes the locator, or re-fetched consent that no longer grants the origin and
+the exact tuple, MUST close an active membership with <code>consent-withdrawn</code>. A locator that
+the user agent cannot revalidate before the deadline (expired, insecure, bogus or indeterminate, or a
+resolver failure) MUST close it with <code>network</code>. Locator lookups and their cached results MUST
+be keyed by the same network partition key as the HTTP cache. The HTTP response MUST use an
+origin-specific <code>Access-Control-Allow-Origin</code> value and <code>Vary: Origin</code>; <code>*</code>
+and <code>null</code> are not consent.
 
 Unlike the source-IP profile, this profile MAY reuse a cached positive HTTP response while both the
 validated locator and its HTTP freshness deadline remain valid. The cache entry MUST remain partitioned
-and the user agent MUST re-check the origin and exact tuple before every open. An expiry revalidation
-uses the HTTP validators and redirect mode <code>error</code>; it MUST NOT use a stale response. These
-rules govern only the DNSSEC locator profile; another consent profile defines its own freshness rules
-while meeting the origin and tuple requirements above.
+and the user agent MUST re-check the origin and exact tuple before every open. When HTTP freshness
+expires, revalidation uses cache mode <code>reload</code> and redirect mode
+<code>error</code>; it MUST NOT use a stale response. A sender SHOULD publish <code>Cache-Control:
+max-age</code> no greater than 86400 with <code>must-revalidate</code> so withdrawal is observable within
+that bound. These rules govern only the DNSSEC locator profile; another consent profile defines its own
+freshness rules while meeting the origin and tuple rules above.
 
 Caching MUST NOT bypass the exact requesting-origin authorization or exact
 <code>(source, group, port)</code> match. The port is an independent tuple member even when the

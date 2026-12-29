@@ -90,8 +90,8 @@ and tuple checks still run for every open.
   has an `iPAddress` SAN for `198.51.100.7`. A response with `Cache-Control: max-age=60` may be
   cached for that bounded interval. A document that lists only port `5050` for that group does not
   authorize an open for port `5004`.
-- **DNSSEC locator profile (proposed for a future revision of
-  draft-ramadan-mboned-mcast-manifest).** A DNSSEC-validated locator in S's reverse zone could name
+- **DNSSEC locator profile (optional profile specified in this revision; locator record type pending
+  IETF standardization).** A DNSSEC-validated locator in S's reverse zone could name
   `https://consent.example.net/mcast.json`. The locator and every alias are validated before use, and
   the certificate authenticates the delegated host. With a locator TTL of 300 seconds and
   `Cache-Control: max-age=60`, the consent is usable for at most 60 seconds. A user agent SHOULD ask
@@ -124,10 +124,11 @@ comparison of `Access-Control-Allow-Origin` with the page's origin. For that pro
 omitted, cache mode `reload` and redirect `error`, bounds response size and fetch duration, and never exposes the consent
 body to script. Any other profile defines its own authentication, freshness, error mapping and CSP
 treatment, and meets the same exact origin and `(source, group, port)` rules. A DNSSEC locator
-profile is proposed for a future revision, while the source-IP profile remains the current required
+profile is specified here as an optional profile, while its locator record type remains pending
+standardization and the source-IP profile remains the current required
 profile. The consent document format is defined by
 draft-ramadan-mboned-mcast-manifest-02 (§8.2, §8.3 and §11.1).
-For the proposed DNSSEC locator profile, the user agent relies on the document only until the earlier
+For the optional DNSSEC locator profile, the user agent relies on the document only until the earlier
 of the HTTP freshness deadline and the validated locator's TTL deadline, including aliases, and never
 past the earliest RRSIG expiration. A revalidated locator that names the same resource sets a new
 deadline without a new fetch. A changed locator causes a fetch of the new URI; a validated answer
@@ -300,7 +301,7 @@ Relay discovery tries the anycast relay addresses of RFC 7450 §7 first, which n
 2. **The prompt.** Martin Thomson called the Local Network Access prompt "almost exactly the wrong thing to be asking people to decide" (w3ctag/design-reviews#1116). This prompt carries that grant, so the critique applies. Its multicast half asks only about the user's own bandwidth and CPU. Whether a better consent model exists is open.
 3. **Is global SSM "local"?** The user agent requires `local-network` only where the selected path needs it. Treating global SSM as local would over-ask for public sources and would also give the origin Local Network Access for fetches. The LNA owners decide this in WICG/local-network-access#6.
 4. **Other applications on the same host.** A native join makes the operating system accept everything S sends to G, on every port, and on Linux, ChromeOS and Android another local socket bound to that port receives it too. The browser cannot filter for other applications.
-5. **Sender deployability.** A direct source URL needs a certificate for S's IP address (Let's Encrypt issues them). Once a DNS-located profile is defined (it is not yet), its document would need an ordinary certificate for the locator's DNS name. Every flow must be signed. Anycast, CDN and cloud source addresses, which often cannot publish AMTRELAY records in their reverse zone, are harder to serve.
+5. **Sender deployability.** A direct source URL needs a certificate for S's IP address (Let's Encrypt issues them). For the DNSSEC locator profile, its document would need an ordinary certificate for the locator's DNS name. Every flow must be signed. Anycast, CDN and cloud source addresses, which often cannot publish AMTRELAY records in their reverse zone, are harder to serve.
 6. **Network reach.** Native inter-domain SSM is rare on consumer networks, and AMT relays carry the rest at unicast cost to the relay operator. A relay is found by anycast discovery, which reaches the nearest relay that advertises the RFC 7450 §7 addresses, or through an AMTRELAY record that DNSSEC validates; a sender whose reverse zone is unsigned, or a browser that cannot validate, gets no DNS-located relay, and the page falls back to unicast. A forged DNS answer is never used; a forged Relay Advertisement or a hostile anycast relay can carry or drop a stream, and no relay can inject into one.
 7. **Shared airtime.** On Wi-Fi a membership uses airtime that other devices share. The ceilings and the loss breaker bound this but do not remove it.
 8. **Implementer interest.** No engine has signalled support, and Chromium declined the earlier design in 2021.

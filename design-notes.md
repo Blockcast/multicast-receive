@@ -223,14 +223,14 @@ Lifecycle. `close()` works in every state and never rejects; it resolves once th
 
 The API requires a consent resource bound to the sender, the requesting origin, and the exact `(S, G,
 port)` tuple. Discovery is an implementation-neutral interface requirement. A user agent or an
-interoperable transport profile may use the source-IP URL, a DNSSEC-validated consent locator (not yet defined; a future
-revision of draft-ramadan-mboned-mcast-manifest defines it), a
+interoperable transport profile may use the source-IP URL, a DNSSEC-validated consent locator
+(proposed for a future revision of draft-ramadan-mboned-mcast-manifest), a
 canonical sender host, or another authenticated binding. Page script never supplies the discovery
 URL.
 
 The current profile uses `https://<S>/.well-known/multicast-receive`, fetched from the source IP
 literal S (an IPv6 S in brackets). A DNS-located profile, an HTTPS URL named by a DNSSEC-validated
-locator in S's reverse zone, is not yet defined (see "Split trust model"). These are profiles, not
+locator in S's reverse zone, is proposed for a future revision (see "Split trust model"). These are profiles, not
 requirements of the browser API:
 
 ```json
@@ -279,6 +279,16 @@ still requires exact requesting-origin authorization and exact `(S, G, port)` ma
 processing model step 4). The port remains a separate tuple field; it is never inferred from the
 group address or omitted because the source is implicit.
 
+
+A future DNSSEC locator profile addresses the source-IP bottleneck without making a page-controlled
+URL authoritative. The validated reverse-zone locator names an HTTPS host, the host certificate
+binds that host, and the document still binds the origin and exact `(S, G, port)`. A user agent can
+request one channel and keep the response under 16 KiB; a larger multi-channel response remains
+bounded by the 64 KiB document limit. Positive responses may be edge-cached until the earlier of
+HTTP freshness, locator TTL and RRSIG expiry. DNSSEC failure, an alias outside the validated chain,
+missing origin authorization or a tuple mismatch fails closed. This is a profile for a future
+revision, not a Blockcast hostname or implementation requirement.
+
 The source-IP profile does not scale with audience. Each live membership re-fetches the document
 from S once per lifetime, and the lifetime is at least 60 s. The open and the re-fetch use cache mode `reload`,
 so no shared cache answers either without validating with S. S therefore serves about viewers x
@@ -290,8 +300,8 @@ in an authenticated envelope, use a compact integrity reference, or take S off t
 path. Such a profile requires coordinated wire and user-agent changes, and it keeps the exact-origin
 and exact `(S, G, port)` rules.
 
-DNS locator example, for the DNS-located profile that a future revision of
-draft-ramadan-mboned-mcast-manifest defines (-02 defines none). A DNSSEC-validated locator with a
+DNS locator example, for the DNS-located profile proposed for a future revision of
+draft-ramadan-mboned-mcast-manifest (-02 defines none). A DNSSEC-validated locator with a
 300-second TTL may point S to `https://consent.example.net/mcast.json`; if that document has
 `Cache-Control: max-age=60`, the effective cache lifetime is 60 seconds. The user agent revalidates
 the locator before its TTL expires. A locator that names a new URI causes a fetch of that URI; a
@@ -321,7 +331,7 @@ The mapping exposes these gaps:
 - CDNI has no standard object for the per-channel parts. `MI.CrossoriginPolicy` (draft-ietf-cdni-edge-control-metadata-13 section 3.3) sets the CORS headers of responses for the content a host or path matches, not of a document at S, and no object carries a per-channel ceiling or an integrity requirement. An individual Internet-Draft in preparation, draft-ramadan-cdni-moqt, proposes such objects for Media over QUIC tracks; it is listed for information, the group has not discussed it, and other proposals are welcome.
 - A page learns `(S, G, port)` over its own HTTPS, so the content side needs the list of channels back from the dCDN, and CDNI has no standard report of it. How an application learns a channel's source, group and metadata is an open question in item 1 of the Multicast Community Group's draft work plan (https://github.com/w3c-cg/multicast-cg/blob/main/WORK.md).
 - The document carries no content identity and no per-channel validity window. A dCDN that serves several content providers from one S lists each provider's channels only for that provider's origins. A channel opened for an event is withdrawn by removing it, which takes effect within one cache lifetime and 60 s, so such channels want a short `max-age`.
-- Two prerequisites stay outside CDNI: the consent anchor for S, today a certificate with an `iPAddress` SAN for S (a DNS-located anchor is not yet defined); and relay reachability, either an anycast relay in its access networks or DNSSEC-signed AMTRELAY records in S's reverse zone.
+- Two prerequisites stay outside CDNI: the consent anchor for S, today a certificate with an `iPAddress` SAN for S (a DNSSEC locator anchor is proposed for a future revision); and relay reachability, either an anycast relay in its access networks or DNSSEC-signed AMTRELAY records in S's reverse zone.
 
 ### Datagram authenticity
 
@@ -386,7 +396,7 @@ Three consents, each from the party that bears the cost. The user agent checks t
 
    What the prompt protects, stated exactly: (a) the user's inbound bandwidth and device CPU: channels whose declared rates total up to 1 Gbit/s across every document and frame the grant covers, or 100 Mbit/s on a link the operating system reports as metered (authenticated traffic can run at up to 1.25 times the declared rate without tripping the bitrate breaker, and unsigned traffic on a joined group is dropped only after it crosses the link, which carries it at whatever rate the path delivers; see the amplification row), which is a real cost on metered and mobile links, and the CPU for hashing, signature checks and delivery to the page at that rate (figures under "Cost": at 1 Gbit/s, from 0.19 of a 3 GHz Zen 3 core to more than the one core the receive thread allows on a Cortex-A53 without SHA2 instructions, where datagrams are lost and the loss breaker closes the membership within about 15 s, counted from the last path change if the membership has moved), with manifest verifications capped at V per membership (draft-ramadan-mboned-mcast-manifest-02 section 7.3, Processing, step 1), the declared bitrate bounded per membership by the ceilings and, at open, by the per-grant ceiling applied to the sum of declared `maxBitrate` over every document and frame the grant covers (one top-level origin's pages in a profile, and the frames they let use the feature, share that one rate), and the CPU at three scopes: one document by the network service's per-document budgets, one origin under one top-level site across all its documents by its per-(top-level site, origin) budgets, and all pages on the device together by the service-wide budgets, shared first by grant; and, on Wi-Fi, airtime that every station on the access point shares: an access point sends multicast at its slowest basic rate (RFC 9119 section 3.1.2), so a 2.5 Mbit/s stream at a 6 Mbit/s basic rate takes at least 42% of its airtime, and on a wired segment whose switch does not snoop IGMP or MLD, every other device's link carries the stream, since the switch floods it to every port (RFC 4541 section 1); (b) multicast tree state in the user's home router and ISP (PIM and IGMP/MLD state created in the user's name by a page); (c) the reachability fingerprint: whether this network has inter-domain multicast reach is a few bits of identification, and (S,G) joins are visible to on-path observers; (d) the device's other applications: a native join lets S's datagrams to G, on every UDP port, reach applications on the device that listen on the unspecified address (security table, "Other applications on the host"). Apart from (d), the multicast-receive half of the prompt protects no security property: the security table's rows on SSRF, DNS rebinding, local-network reach, injection, amplification, AMT relay selection, reflection, relay floods and shared ports hold with it removed, and the other rows that cite it use it as a privacy gate on what (c) names. The local-network half is a security grant, because the origin gains LNA for fetch and subresources, and the copy names that scope with the LNA string or an equivalent, for example "example.com wants to receive multicast streams (up to 1 Gbit/s) and access devices on your local network"; the exact strings belong to Chrome's UX writers, and the copy states the 1 Gbit/s commitment. This is our answer to the TAG's LNA comment that a permission is "almost exactly the wrong thing to be asking people to decide. These sorts of questions only work if consent is 'freely given, specific, and informed'" (Martin Thomson, 2025-07-10, https://github.com/w3ctag/design-reviews/issues/1116#issuecomment-3056517808): the decision here is specific (one origin, with the bitrate it may use stated), informed (the costs above are nameable) and freely given (denial degrades to the unicast fallback every site already has). v1 ships with the ASK prompt; a quiet grant is not proposed.
 
-2. **Sender.** The source-IP profile is the one current profile. A DNS-located profile is not yet defined (see "Split trust model"); its fetch would use an ordinary certificate for the DNS name the validated locator gives. The user agent discovers a
+2. **Sender.** The source-IP profile is the one current profile. A DNS-located profile is proposed for a future revision (see "Split trust model"); its fetch would use an ordinary certificate for the DNS name the validated locator gives. The user agent discovers a
 consent resource through an authenticated transport profile. The profile determines the resource
 location and its binding to S; page script cannot provide either. Whatever the profile, the response
 must name the subscribing origin and authorize the exact `(S, G, port)`. For the source-IP profile the

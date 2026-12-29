@@ -162,11 +162,12 @@ Yes:
 - Consent documents, only in the HTTP cache, which is partitioned by top-level site. The user agent
   keeps no consent cache of its own ([Consent model] step 2). For a direct source URL, the cache
   lifetime comes from the response's `Cache-Control`, clamped to 60 s minimum and 24 h maximum.
-  A DNS-located profile is not yet defined; once it is, the effective lifetime of its document is the earlier of that HTTP
-  deadline and the validated locator's TTL deadline, and never past the earliest RRSIG expiration. The user agent revalidates
-  the locator before the DNS deadline, treats a revalidated locator that names the same resource as a new deadline without a
-  fetch, and does not continue relying on the document after a locator change, withdrawal or failed DNSSEC
-  validation ([Sender consent document]).
+  A DNSSEC locator profile is proposed for a future revision. Its effective lifetime is the earlier
+  of that HTTP deadline and the validated locator's TTL deadline, never past the earliest RRSIG
+  expiration. The user agent revalidates the locator before the DNS deadline and does not continue
+  relying on the resource after a locator change, withdrawal or failed DNSSEC validation
+  ([Sender consent document]). A delegated response is bounded to 16 KiB and remains subject to exact
+  origin and `(source, group, port)` checks.
 
 Off the record (Incognito and Guest) no grant or consent state is stored ([Consent model] step 1).
 

@@ -176,7 +176,7 @@ authorization is not sufficient, and no profile may weaken these checks. The sou
 ([[MCAST-MANIFEST]], section 8.3) fetches the sender consent document at the source-IP
 <code>/.well-known/multicast-receive</code> resource over an authenticated secure channel and, at open,
 applies ordinary secure-context, CSP, CORS, and mixed-content checks. For that profile the user agent MUST
-enforce a bounded response size and fetch duration, MUST NOT follow a redirect, and MUST NOT expose
+enforce a response-body limit of 64 KiB and a bounded fetch duration, MUST NOT follow a redirect, and MUST NOT expose
 the consent body to script. A failed fetch, invalid authentication, failed authorization, or
 malformed consent document MUST reject <code>opened</code> with <code>NetworkError</code>. A document
 that passed every check and names the origin, but lists no channel matching the exact source, group
@@ -284,26 +284,55 @@ as validating and that it reaches over an authenticated channel ([[RFC4035]], se
 resolver supplied by the network, a page or a site MUST NOT be relied on. An insecure, bogus or
 indeterminate answer MUST be treated as no data.
 
-A profile that locates a consent resource through a DNS record in S's reverse zone (a DNS-located
-profile) is not yet defined: [[MCAST-MANIFEST]] -02 defines no such record, and a future revision
-defines it. These rules apply to that profile once it is defined. The located consent MUST remain
-usable only until the earlier of the HTTP freshness deadline and the minimum remaining TTL of the
-validated locator record and every alias used, after applying the profile's freshness bounds, and
-never past the earliest RRSIG expiration among them. The user agent MUST revalidate the locator
-before that deadline. A revalidated locator that names the same resource sets a new deadline without
-a new fetch. One that names a different resource MUST cause a fetch of that resource, and the
-membership continues if that consent grants it. A validated answer that removes the locator, or
-re-fetched consent that no longer grants the origin and the exact tuple, MUST close an active
-membership with <code>consent-withdrawn</code>. A locator that the user agent cannot revalidate
+A **DNSSEC locator profile** MAY locate a consent resource through a locator record in S's
+DNSSEC-authenticated reverse zone. The locator record type and its wire encoding are defined by the
+IETF consent-document specification, not by this API. Until that record is standardized, this profile
+is a proposed interoperable profile and the source-IP profile remains the only v1 profile that a user
+agent MUST implement.
+
+The locator's owner name MUST bind it to S, and every CNAME, HTTPS, SVCB, or other alias followed to
+reach the consent resource MUST be covered by DNSSEC validation. The final HTTPS certificate MUST
+authenticate the delegated host. DNSSEC locates the host; it does not authorize an origin or a channel.
+The fetched document MUST still authorize the requesting origin and the exact (S, G, port) tuple. A
+locator that names a different source, a private or non-global consent host, or an endpoint reached
+through an unvalidated alias is unusable.
+
+For this profile, the user agent derives the requested channel from the constructor and SHOULD request
+a document containing only that channel. A delegated-host response MUST be no larger than 16 KiB; a
+profile that returns a multi-channel document uses the 64 KiB bound in the sender consent document
+format. The source MAY be implicit in the delegated locator, but the user agent restores S from the
+validated binding before matching the tuple and verifying signatures. If the document includes
+<code>source</code>, it MUST equal that S. The port remains an independent tuple member and is never
+inferred from the group address.
+
+The located consent MUST remain usable only until the earlier of the HTTP freshness deadline and the
+minimum remaining TTL of the validated locator record and every alias used, after applying the profile's
+freshness bounds, and never past the earliest RRSIG expiration among them. The user agent MUST
+revalidate the locator before that deadline. A revalidated locator that names the same resource sets a
+new deadline without a new fetch. One that names a different resource MUST cause a fetch of that
+resource, and the membership continues if that consent grants it. A validated answer that removes the
+locator, or re-fetched consent that no longer grants the origin and the exact tuple, MUST close an
+active membership with <code>consent-withdrawn</code>. A locator that the user agent cannot revalidate
 before the deadline (expired, insecure, bogus or indeterminate, or a resolver failure) MUST close it
 with <code>network</code>. Locator lookups and their cached results MUST be keyed by the same network
-partition key as the HTTP cache. These rules govern only a DNS record that locates a consent
-resource; any other consent profile defines its own freshness rules.
+partition key as the HTTP cache. The HTTP response MUST use an origin-specific
+<code>Access-Control-Allow-Origin</code> value and <code>Vary: Origin</code>; <code>*</code> and
+<code>null</code> are not consent.
+
+Unlike the source-IP profile, this profile MAY reuse a cached positive HTTP response while both the
+validated locator and its HTTP freshness deadline remain valid. The cache entry MUST remain partitioned
+and the user agent MUST re-check the origin and exact tuple before every open. An expiry revalidation
+uses the HTTP validators and redirect mode <code>error</code>; it MUST NOT use a stale response. These
+rules govern only the DNSSEC locator profile; another consent profile defines its own freshness rules
+while meeting the origin and tuple requirements above.
 
 Caching MUST NOT bypass the exact requesting-origin authorization or exact
 <code>(source, group, port)</code> match. The port is an independent tuple member even when the
 source address is implicit. Page script MUST NOT supply or override a locator, DNS owner name or
-resolver.
+resolver. A user agent MUST bound DNS and HTTP work for a locator lookup, and a sender SHOULD serve a
+small, edge-cacheable, single-channel response rather than making the consent host a per-viewer
+unbounded request path. The consent endpoint is authorization control-plane traffic, never the media
+data plane; a failure falls back to unicast or rejects the open and does not weaken authentication.
 
 <div class=example>
 A consent document that passes every check and names the requesting origin, but lists only (S, 232.10.20.30, 5050) does not authorize an open with

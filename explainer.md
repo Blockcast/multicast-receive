@@ -79,20 +79,25 @@ A page constructs a `MulticastReceiver` with three values: the group G, the sour
 
 An unauthenticated DNS answer is never consent, and any DNS data that a consent profile relies on
 must be DNSSEC-validated. Whatever the profile, the user agent requires the exact page origin and the
-exact `(S, G, port)` tuple. A DNS-located profile is not yet defined; once it is, the effective lifetime of its document is the
-earlier of its HTTP freshness deadline and the validated locator's remaining TTL, including aliases,
-and never past the earliest RRSIG expiration among them. A revalidated locator that names the same
-resource sets a new deadline without a new fetch.
+exact `(S, G, port)` tuple. The proposed DNSSEC locator profile uses the earlier of its HTTP
+freshness deadline and the validated locator's remaining TTL, including aliases, and never past the
+earliest RRSIG expiration. A revalidated locator that names the same resource sets a new deadline
+without a new fetch. A positive response may be reused while both deadlines remain valid, but origin
+and tuple checks still run for every open.
 
 - **Direct source profile.** For `S = 198.51.100.7`, `G = 232.10.20.30`, and port `5004`, the
   user agent can fetch `https://198.51.100.7/.well-known/multicast-receive` when the certificate
   has an `iPAddress` SAN for `198.51.100.7`. A response with `Cache-Control: max-age=60` may be
   cached for that bounded interval. A document that lists only port `5050` for that group does not
   authorize an open for port `5004`.
-- **DNSSEC locator profile (not yet defined; a future revision of
-  draft-ramadan-mboned-mcast-manifest defines the record).** A validated locator in S's reverse zone
-  could name `https://consent.example.net/mcast.json`. With a locator TTL of 300 seconds and
-  `Cache-Control: max-age=60`, the consent is usable for at most 60 seconds.
+- **DNSSEC locator profile (proposed for a future revision of
+  draft-ramadan-mboned-mcast-manifest).** A DNSSEC-validated locator in S's reverse zone could name
+  `https://consent.example.net/mcast.json`. The locator and every alias are validated before use, and
+  the certificate authenticates the delegated host. With a locator TTL of 300 seconds and
+  `Cache-Control: max-age=60`, the consent is usable for at most 60 seconds. A user agent SHOULD ask
+  for one channel at a time. A delegated response is bounded to 16 KiB, still names the requesting
+  origin, and authorizes the exact `(S, G, port)` tuple. The source may be implicit in the locator, but
+  the user agent restores S from that authenticated binding and never infers the port from G.
 - **Rejected shortcuts.** An unsigned CNAME or A/AAAA answer, a page-provided consent URL, or a
   cached document whose locator TTL has expired is not sufficient, even if the resulting HTTPS
   request succeeds. A changed locator causes a fetch of the newly named document. A validated answer
@@ -118,10 +123,16 @@ document's lifetime ends applies no CSP `connect-src` and replaces the CORS chec
 comparison of `Access-Control-Allow-Origin` with the page's origin. For that profile the user agent uses credentials
 omitted, cache mode `reload` and redirect `error`, bounds response size and fetch duration, and never exposes the consent
 body to script. Any other profile defines its own authentication, freshness, error mapping and CSP
-treatment, and meets the same exact origin and `(source, group, port)` rules; a DNS-located profile is
-not yet defined. The consent document format is defined by
+treatment, and meets the same exact origin and `(source, group, port)` rules. A DNSSEC locator
+profile is proposed for a future revision, while the source-IP profile remains the current required
+profile. The consent document format is defined by
 draft-ramadan-mboned-mcast-manifest-02 (§8.2, §8.3 and §11.1).
-Once a DNS-located profile is defined (it is not yet), the user agent relies on a DNS-located document only until the earlier of the HTTP freshness deadline and the validated locator's TTL deadline, using the minimum TTL across the validated locator record and any aliases it relies on, and never past the earliest RRSIG expiration among them. A revalidated locator that names the same resource sets a new deadline without a new fetch. It revalidates the locator before that DNS deadline and does not rely on the cached document afterward. A changed locator causes a fetch of the new URI; a validated answer that removes the locator closes the membership with `"consent-withdrawn"`, and a locator that cannot be revalidated before that deadline closes it with `"network"`.
+For the proposed DNSSEC locator profile, the user agent relies on the document only until the earlier
+of the HTTP freshness deadline and the validated locator's TTL deadline, including aliases, and never
+past the earliest RRSIG expiration. A revalidated locator that names the same resource sets a new
+deadline without a new fetch. A changed locator causes a fetch of the new URI; a validated answer
+that removes the locator closes the membership with `"consent-withdrawn"`, and a locator that cannot
+be revalidated before that deadline closes it with `"network"`.
 4. **Join.** The user agent joins (S, G) natively. Where no authenticated datagram arrives, or loss against the sender's signed manifests stays high, its own AMT gateway joins through a relay found by anycast discovery (RFC 7450 §7) or, failing that, named by the AMTRELAY record (RFC 8777) in S's reverse DNS zone when DNSSEC validates it, under the conditions of draft-ramadan-mboned-mcast-manifest-02 §8.4, which keep AMT off when a proxy applies to the relay or policy rules out non-proxied UDP. The page never names a relay, and the API does not say which path is in use.
 5. **Authentication.** The user agent delivers a datagram only after admitting it under the receiver rules of draft-ramadan-mboned-mcast-manifest-02 §7 for the `manifest-ed25519-2` scheme (§11.2). In outline, the sender signs records that list its datagrams' digests and sends them in band on the same flow; the draft defines the records, their verification and replay handling. A datagram that fails never reaches the page's process. draft-ramadan-moq-multicast-03 §7.2 uses the same records for native Media over QUIC receivers, so one sender serves both.
 6. **Delivery.** `opened` resolves with the first delivered datagram, after the 1 to 3 s hold, and gives the `readable` stream, the sender's declared `maxBitrate` and the integrity scheme. Each chunk holds 1 to 64 authenticated datagrams that share one buffer. Each datagram carries its payload, its sequence number and epoch as the manifest draft defines them (§5.2), its arrival time, coarsened as `performance.now()` is, and the ECN field as received (RFC 3168; on the AMT path, after decapsulation per RFC 6040).
